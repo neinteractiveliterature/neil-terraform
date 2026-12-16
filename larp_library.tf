@@ -163,6 +163,7 @@ resource "github_repository" "larp_library" {
   name        = "larp_library"
   description = "A site for hosting free-to-run larps"
 
+  allow_auto_merge       = true
   delete_branch_on_merge = true
   has_issues             = true
   has_projects           = true

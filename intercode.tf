@@ -259,6 +259,7 @@ resource "github_repository" "intercode" {
   name        = "intercode"
   description = "The future of convention web applications"
 
+  allow_auto_merge       = true
   delete_branch_on_merge = true
   has_issues             = true
   has_projects           = true

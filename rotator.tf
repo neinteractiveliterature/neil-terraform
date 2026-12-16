@@ -3,6 +3,7 @@ resource "github_repository" "rotator" {
   has_issues             = true
   has_projects           = true
   has_wiki               = false
+  allow_auto_merge       = true
   delete_branch_on_merge = true
 }
 
