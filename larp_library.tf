@@ -111,6 +111,14 @@ resource "cloudflare_zone" "larplibrary_org" {
   name = "larplibrary.org"
 }
 
+# The apex redirect's origin is an S3 website, which only speaks HTTP, so Cloudflare can't connect to it over HTTPS.
+# www isn't proxied through Cloudflare, so this doesn't affect it.
+resource "cloudflare_zone_setting" "larplibrary_org_ssl" {
+  zone_id    = cloudflare_zone.larplibrary_org.id
+  setting_id = "ssl"
+  value      = "flexible"
+}
+
 module "larplibrary_org_apex_redirect" {
   source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=main"
 
