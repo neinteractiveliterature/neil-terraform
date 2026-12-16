@@ -125,7 +125,6 @@ module "larplibrary_org_apex_redirect" {
   zone_id                       = cloudflare_zone.larplibrary_org.id
   domain_name                   = "larplibrary.org"
   redirect_destination_hostname = "www.larplibrary.org"
-  redirect_destination_path     = "/"
   redirect_destination_protocol = "https"
   alternative_names             = []
 }
