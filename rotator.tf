@@ -94,8 +94,21 @@ resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
           "sns:ListTagsForResource",
           "sns:TagResource",
           "sns:UntagResource",
+          "sns:Subscribe",
+          "sns:ListSubscriptionsByTopic",
         ]
         Resource = "arn:aws:sns:us-east-1:${data.aws_caller_identity.current.account_id}:JobsAlerts-*"
+      },
+      {
+        # SNS doesn't support resource-level permissions for these
+        Sid    = "ManageJobsAlertsSubscriptions"
+        Effect = "Allow"
+        Action = [
+          "sns:GetSubscriptionAttributes",
+          "sns:SetSubscriptionAttributes",
+          "sns:Unsubscribe",
+        ]
+        Resource = "*"
       },
       {
         Sid    = "ManageJobsAlarms"
