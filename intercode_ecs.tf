@@ -1,0 +1,469 @@
+# Intercode on the shared ECS cluster (ecs-cluster.tf). This runs beside the Fly app until cutover: nothing here changes
+# where any hostname points.
+
+locals {
+  intercode_ecs_image = "ghcr.io/neinteractiveliterature/intercode:latest"
+
+  # To add capacity for a signup round, raise this and apply; the second instance comes and goes to match
+  intercode_ecs_web_count = 2
+
+  # Keep at 0 until cutover. A worker here reads the same SQS queues as the Fly workers, so it would take production jobs.
+  intercode_ecs_worker_count = 0
+
+  # What fly.toml's [env] sets, less what's in SSM (AWS_REGION), since ECS rejects a name given both ways. ECS injects
+  # the SSM parameters itself, so CHAMBER_SERVICE is deliberately absent and bin/entrypoint.sh skips chamber.
+  intercode_ecs_environment = {
+    JSON_LOGGING             = "1"
+    MALLOC_ARENA_MAX         = "2"
+    RACK_ENV                 = "production"
+    RAILS_ENV                = "production"
+    RAILS_LOG_TO_STDOUT      = "enabled"
+    RAILS_MAX_THREADS        = "3"
+    RAILS_SERVE_STATIC_FILES = "enabled"
+    RUBY_YJIT_ENABLE         = "1"
+    WEB_CONCURRENCY          = "0"
+  }
+
+  # Memory in MB. The alarm fires at 90% of the hard limit.
+  intercode_ecs_processes = {
+    web = {
+      command            = ["bundle", "exec", "bin/rails", "server", "-p", "3000", "-b", "0.0.0.0"]
+      memory             = 1280
+      memory_reservation = 900
+      port_mappings      = [{ containerPort = 3000, hostPort = 0, protocol = "tcp" }]
+    }
+    shoryuken = {
+      command            = ["bundle", "exec", "shoryuken", "--rails", "-C", "config/shoryuken.yml"]
+      memory             = 768
+      memory_reservation = 700
+      port_mappings      = []
+    }
+  }
+}
+
+# Every parameter under the app's path becomes an environment variable of the same name. A parameter added later reaches
+# the app at the next apply.
+data "aws_ssm_parameters_by_path" "intercode" {
+  path = "/intercode_production"
+}
+
+resource "aws_cloudwatch_log_group" "intercode_ecs" {
+  name              = "/ecs/intercode_production"
+  retention_in_days = 30
+}
+
+# ---------------------------------------------------------------------------
+# IAM
+# ---------------------------------------------------------------------------
+
+locals {
+  ecs_tasks_assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+      Condition = { StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id } }
+    }]
+  })
+}
+
+# What ECS itself needs to start a task. The image is public on ghcr.io, so there are no registry permissions.
+resource "aws_iam_role" "intercode_ecs_execution" {
+  name               = "intercode-ecs-execution"
+  assume_role_policy = local.ecs_tasks_assume_role_policy
+}
+
+resource "aws_iam_role_policy" "intercode_ecs_execution_logs" {
+  name = "write-logs"
+  role = aws_iam_role.intercode_ecs_execution.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+      Resource = "${aws_cloudwatch_log_group.intercode_ecs.arn}:*"
+    }]
+  })
+}
+
+# The containers need no task role: the app's S3, SQS, SES and RDS access comes from the IAM user whose keys are among
+# its SSM parameters.
+resource "aws_iam_role_policy" "intercode_ecs_execution_ssm" {
+  name = "read-secrets"
+  role = aws_iam_role.intercode_ecs_execution.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "ssm:GetParameters"
+      Resource = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/intercode_production/*"
+    }]
+  })
+}
+
+data "aws_iam_openid_connect_provider" "github_actions" {
+  url = "https://token.actions.githubusercontent.com"
+}
+
+# For the intercode repository's release workflow: run release:perform as a one-off task, then redeploy the services
+resource "aws_iam_role" "intercode_ecs_deploy" {
+  name = "intercode-ecs-deploy"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Federated = data.aws_iam_openid_connect_provider.github_actions.arn }
+      Action    = "sts:AssumeRoleWithWebIdentity"
+      Condition = {
+        StringEquals = { "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com" }
+        StringLike = {
+          "token.actions.githubusercontent.com:sub" = "repo:neinteractiveliterature/intercode:ref:refs/tags/*"
+        }
+      }
+    }]
+  })
+}
+
+resource "aws_iam_role_policy" "intercode_ecs_deploy" {
+  name = "deploy"
+  role = aws_iam_role.intercode_ecs_deploy.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["ecs:DescribeServices", "ecs:UpdateService"]
+        Resource = [for service in aws_ecs_service.intercode : service.id]
+      },
+      {
+        Effect    = "Allow"
+        Action    = "ecs:RunTask"
+        Resource  = "${aws_ecs_task_definition.intercode["web"].arn_without_revision}:*"
+        Condition = { ArnEquals = { "ecs:cluster" = aws_ecs_cluster.neil_production.arn } }
+      },
+      {
+        Effect    = "Allow"
+        Action    = "ecs:DescribeTasks"
+        Resource  = "arn:aws:ecs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:task/${aws_ecs_cluster.neil_production.name}/*"
+        Condition = { ArnEquals = { "ecs:cluster" = aws_ecs_cluster.neil_production.arn } }
+      },
+      {
+        # This action doesn't support resource-level permissions
+        Effect   = "Allow"
+        Action   = "ecs:DescribeTaskDefinition"
+        Resource = "*"
+      },
+      {
+        Effect    = "Allow"
+        Action    = "iam:PassRole"
+        Resource  = aws_iam_role.intercode_ecs_execution.arn
+        Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } }
+      },
+    ]
+  })
+}
+
+output "intercode_ecs_deploy_role_arn" {
+  description = "ARN of the role the intercode release workflow assumes to deploy to ECS."
+  value       = aws_iam_role.intercode_ecs_deploy.arn
+}
+
+# ---------------------------------------------------------------------------
+# Tasks and services
+# ---------------------------------------------------------------------------
+
+resource "aws_ecs_task_definition" "intercode" {
+  for_each = local.intercode_ecs_processes
+
+  family                   = "intercode_production_${each.key}"
+  requires_compatibilities = ["EC2"]
+  network_mode             = "bridge"
+  execution_role_arn       = aws_iam_role.intercode_ecs_execution.arn
+
+  runtime_platform {
+    cpu_architecture        = "ARM64"
+    operating_system_family = "LINUX"
+  }
+
+  container_definitions = jsonencode([{
+    name              = each.key
+    image             = local.intercode_ecs_image
+    command           = each.value.command
+    essential         = true
+    memory            = each.value.memory
+    memoryReservation = each.value.memory_reservation
+    portMappings      = each.value.port_mappings
+    environment       = [for name, value in local.intercode_ecs_environment : { name = name, value = value }]
+    secrets = [
+      for index, name in data.aws_ssm_parameters_by_path.intercode.names :
+      { name = basename(name), valueFrom = data.aws_ssm_parameters_by_path.intercode.arns[index] }
+    ]
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        awslogs-group         = aws_cloudwatch_log_group.intercode_ecs.name
+        awslogs-region        = data.aws_region.current.region
+        awslogs-stream-prefix = "intercode"
+        mode                  = "non-blocking"
+        max-buffer-size       = "4m"
+      }
+    }
+  }])
+}
+
+resource "aws_lb_target_group" "intercode" {
+  name                 = "intercode-production"
+  vpc_id               = aws_vpc.main.id
+  port                 = 3000
+  protocol             = "HTTP"
+  target_type          = "instance"
+  deregistration_delay = 30
+
+  health_check {
+    path    = "/healthz"
+    matcher = "200"
+  }
+}
+
+resource "aws_ecs_service" "intercode" {
+  for_each = local.intercode_ecs_processes
+
+  name            = "intercode_production_${each.key}"
+  cluster         = aws_ecs_cluster.neil_production.id
+  task_definition = aws_ecs_task_definition.intercode[each.key].arn
+  desired_count   = each.key == "web" ? local.intercode_ecs_web_count : local.intercode_ecs_worker_count
+
+  # A deploy can fit one extra web task on the instance, but not an extra web task and an extra worker
+  deployment_minimum_healthy_percent = each.key == "web" ? 100 : 0
+  deployment_maximum_percent         = each.key == "web" ? 150 : 100
+
+  health_check_grace_period_seconds = each.key == "web" ? 120 : null
+
+  capacity_provider_strategy {
+    capacity_provider = aws_ecs_capacity_provider.ec2.name
+    weight            = 1
+  }
+
+  ordered_placement_strategy {
+    type  = "spread"
+    field = "instanceId"
+  }
+
+  deployment_circuit_breaker {
+    enable   = true
+    rollback = true
+  }
+
+  dynamic "load_balancer" {
+    for_each = each.key == "web" ? [aws_lb_target_group.intercode.arn] : []
+
+    content {
+      target_group_arn = load_balancer.value
+      container_name   = "web"
+      container_port   = 3000
+    }
+  }
+
+  depends_on = [
+    aws_ecs_cluster_capacity_providers.neil_production,
+    aws_iam_role_policy.intercode_ecs_execution_logs,
+    aws_iam_role_policy.intercode_ecs_execution_ssm,
+    aws_lb_listener.https,
+  ]
+}
+
+# ---------------------------------------------------------------------------
+# Alarms
+# ---------------------------------------------------------------------------
+
+# Service memory utilization is measured against the reservation, not the hard limit, so 90% of the hard limit is more
+# than 90% here. Maximum is the busiest single task.
+resource "aws_cloudwatch_metric_alarm" "intercode_ecs_memory" {
+  for_each = local.intercode_ecs_processes
+
+  alarm_name          = "intercode_production ${each.key} memory near limit"
+  alarm_description   = "A ${each.key} task is above 90% of its ${each.value.memory} MB hard limit."
+  namespace           = "AWS/ECS"
+  metric_name         = "MemoryUtilization"
+  statistic           = "Maximum"
+  period              = 300
+  evaluation_periods  = 3
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 90 * each.value.memory / each.value.memory_reservation
+  alarm_actions       = [module.intercode_aws_resources.alarm_sns_topic_arn]
+
+  dimensions = {
+    ClusterName = aws_ecs_cluster.neil_production.name
+    ServiceName = aws_ecs_service.intercode[each.key].name
+  }
+}
+
+# In unlimited mode a t4g never throttles; it bills for credits spent beyond what it can earn back
+resource "aws_cloudwatch_metric_alarm" "ecs_cpu_surplus_charged" {
+  alarm_name          = "neil-production ECS CPU credits being billed"
+  alarm_description   = "The ECS instances are using enough CPU to be charged for surplus credits."
+  namespace           = "AWS/EC2"
+  metric_name         = "CPUSurplusCreditsCharged"
+  statistic           = "Maximum"
+  period              = 300
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 0
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [module.intercode_aws_resources.alarm_sns_topic_arn]
+
+  dimensions = {
+    AutoScalingGroupName = aws_autoscaling_group.ecs.name
+  }
+}
+
+# ---------------------------------------------------------------------------
+# Certificates, replacing the ones Fly issues. One per domain, so that one that can't validate doesn't block the rest.
+# ---------------------------------------------------------------------------
+
+locals {
+  # Zones in our Cloudflare account, which Terraform can validate by itself. The first name is the certificate's main one.
+  intercode_managed_certificates = {
+    "neilhosting.net" = {
+      zone_id = cloudflare_zone.neilhosting_net.id
+      names   = ["*.neilhosting.net", "neilhosting.net"]
+    }
+    "concentral.net" = {
+      zone_id = cloudflare_zone.concentral_net.id
+      names   = ["*.concentral.net", "*.demo.concentral.net", "*.gbls.concentral.net"]
+    }
+    "extraconlarp.org" = {
+      zone_id = cloudflare_zone.extraconlarp_org.id
+      names   = ["*.extraconlarp.org"]
+    }
+    "interconlarp.org" = {
+      zone_id = cloudflare_zone.interconlarp_org.id
+      names   = ["*.interconlarp.org"]
+    }
+    "interactiveliterature.org" = {
+      zone_id = cloudflare_zone.interactiveliterature_org.id
+      names   = ["*.interactiveliterature.org"]
+    }
+    "occultopus.org" = {
+      zone_id = cloudflare_zone.occultopus_org.id
+      names   = ["*.occultopus.org"]
+    }
+  }
+
+  # DNS for these is elsewhere, so someone has to add each one's validation record by hand (see the output below)
+  intercode_external_certificates = toset([
+    "*.beconlarp.com",
+    "*.festivalofthelarps.com",
+    "*.tapestrieslarp.org",
+    "thepitch.aegames.org",
+    "5pi-con.natbudin.com",
+    "signups.greaterbostonlarpsociety.org",
+  ])
+
+  # Add a name here once its certificate has been issued, to have the load balancer serve it
+  intercode_external_certificates_issued = toset([])
+
+  # ACM asks for the same record every time this account requests a certificate for a domain. The interconlarp.org
+  # CloudFront certificate (module.interconlarp_org_cloudfront) already publishes this one for the apex, and Cloudflare
+  # won't take a second copy. If that module goes, stop excluding it here, or the certificate won't renew.
+  intercode_validation_records_published_elsewhere = toset(["*.interconlarp.org"])
+
+  # A wildcard and its apex share one validation record, so the apex is left out
+  intercode_certificate_validations = {
+    for pair in flatten([
+      for key, certificate in local.intercode_managed_certificates : [
+        for name in certificate.names : { certificate = key, name = name }
+        if !contains(certificate.names, "*.${name}") && !contains(local.intercode_validation_records_published_elsewhere, name)
+      ]
+    ]) : pair.name => pair.certificate
+  }
+}
+
+resource "aws_acm_certificate" "intercode_managed" {
+  for_each = local.intercode_managed_certificates
+
+  domain_name               = each.value.names[0]
+  subject_alternative_names = slice(each.value.names, 1, length(each.value.names))
+  validation_method         = "DNS"
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+resource "cloudflare_dns_record" "intercode_certificate_validation" {
+  for_each = local.intercode_certificate_validations
+
+  zone_id = local.intercode_managed_certificates[each.value].zone_id
+  name = trimsuffix(one([
+    for option in aws_acm_certificate.intercode_managed[each.value].domain_validation_options :
+    option.resource_record_name if option.domain_name == each.key
+  ]), ".")
+  content = trimsuffix(one([
+    for option in aws_acm_certificate.intercode_managed[each.value].domain_validation_options :
+    option.resource_record_value if option.domain_name == each.key
+  ]), ".")
+  type = "CNAME"
+  ttl  = 1
+}
+
+resource "aws_acm_certificate_validation" "intercode_managed" {
+  for_each = local.intercode_managed_certificates
+
+  certificate_arn = aws_acm_certificate.intercode_managed[each.key].arn
+
+  depends_on = [cloudflare_dns_record.intercode_certificate_validation]
+}
+
+resource "aws_acm_certificate" "intercode_external" {
+  for_each = local.intercode_external_certificates
+
+  domain_name       = each.value
+  validation_method = "DNS"
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
+output "intercode_external_certificate_validation_records" {
+  description = "CNAME records to add by hand so that the externally-hosted domains' certificates can be issued."
+  value = {
+    for name, certificate in aws_acm_certificate.intercode_external :
+    name => one(certificate.domain_validation_options)
+  }
+}
+
+resource "aws_lb_listener" "https" {
+  load_balancer_arn = aws_lb.neil_production.arn
+  port              = 443
+  protocol          = "HTTPS"
+  ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
+  certificate_arn   = aws_acm_certificate_validation.intercode_managed["neilhosting.net"].certificate_arn
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.intercode.arn
+  }
+}
+
+resource "aws_lb_listener_certificate" "intercode" {
+  for_each = merge(
+    {
+      for key, validation in aws_acm_certificate_validation.intercode_managed :
+      key => validation.certificate_arn if key != "neilhosting.net"
+    },
+    {
+      for name in local.intercode_external_certificates_issued :
+      name => aws_acm_certificate.intercode_external[name].arn
+    },
+  )
+
+  listener_arn    = aws_lb_listener.https.arn
+  certificate_arn = each.value
+}
