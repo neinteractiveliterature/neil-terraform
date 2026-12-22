@@ -26,6 +26,11 @@ locals {
     RAILS_SERVE_STATIC_FILES = "enabled"
     RUBY_YJIT_ENABLE         = "1"
     WEB_CONCURRENCY          = "0"
+
+    # Which GraphQL execution engine to use (app/services/graphql_execution.rb). These are Fly secrets there.
+    GRAPHQL_EXECUTION_COMPARE_RATE   = "0.05"
+    GRAPHQL_EXECUTION_NEXT           = "1"
+    GRAPHQL_EXECUTION_NEXT_MUTATIONS = "1"
   }
 
   # What the app's ECS hosting adapter needs. Without these it leaves the services alone.
