@@ -318,9 +318,11 @@ resource "aws_ecs_service" "intercode" {
     weight            = 1
   }
 
+  # Pack tasks onto as few instances as possible, so that extra ones empty out and can be removed after scaling down.
+  # Spreading them would leave the remaining web tasks on separate instances.
   ordered_placement_strategy {
-    type  = "spread"
-    field = "instanceId"
+    type  = "binpack"
+    field = "memory"
   }
 
   lifecycle {
