@@ -441,7 +441,12 @@ locals {
   ])
 
   # Add a name here once its certificate has been issued, to have the load balancer serve it
-  intercode_external_certificates_issued = toset([])
+  intercode_external_certificates_issued = toset([
+    "*.beconlarp.com",
+    "*.festivalofthelarps.com",
+    "thepitch.aegames.org",
+    "5pi-con.natbudin.com",
+  ])
 
   # ACM asks for the same record every time this account requests a certificate for a domain. The interconlarp.org
   # CloudFront certificate (module.interconlarp_org_cloudfront) already publishes this one for the apex, and Cloudflare
