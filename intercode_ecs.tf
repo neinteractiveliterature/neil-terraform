@@ -4,15 +4,16 @@
 locals {
   intercode_ecs_image = "ghcr.io/neinteractiveliterature/intercode:latest"
 
-  # Turn on at cutover, to let the app's autoscaler set how many tasks each service runs
-  intercode_ecs_autoscaling = false
+  # Lets the app's autoscaler set how many tasks each service runs. Fly's autoscaler runs from the same scheduled job, so
+  # until cutover each platform is scaled by whichever runs its own workers pick up.
+  intercode_ecs_autoscaling = true
 
   # Task counts the services are created with. Changing these doesn't affect existing services, since the autoscaler
   # owns their counts; use "aws ecs update-service --desired-count" instead.
   intercode_ecs_web_count = 2
 
   # A worker here reads the same SQS queues as the Fly workers, so it takes production jobs
-  intercode_ecs_worker_count = 0
+  intercode_ecs_worker_count = 1
 
   # What fly.toml's [env] sets, less what's in SSM (AWS_REGION), since ECS rejects a name given both ways. ECS injects
   # the SSM parameters itself, so CHAMBER_SERVICE is deliberately absent and bin/entrypoint.sh skips chamber.
