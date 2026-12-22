@@ -173,6 +173,24 @@ output "intercode_ecs_deploy_role_arn" {
   value       = aws_iam_role.intercode_ecs_deploy.arn
 }
 
+# The release workflow's ecs-release job is skipped until this is set
+resource "github_actions_variable" "intercode_ecs_deploy_role_arn" {
+  repository    = github_repository.intercode.name
+  variable_name = "ECS_DEPLOY_ROLE_ARN"
+  value         = aws_iam_role.intercode_ecs_deploy.arn
+
+  # The job needs its permissions as soon as it stops being skipped
+  depends_on = [aws_iam_role_policy.intercode_ecs_deploy]
+}
+
+# Fly's release_command already runs release:perform against the same database. Make this "true" at cutover, when the
+# fly-release job goes away.
+resource "github_actions_variable" "intercode_ecs_run_release_task" {
+  repository    = github_repository.intercode.name
+  variable_name = "ECS_RUN_RELEASE_TASK"
+  value         = "false"
+}
+
 # ---------------------------------------------------------------------------
 # Tasks and services
 # ---------------------------------------------------------------------------
