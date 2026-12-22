@@ -41,9 +41,14 @@ locals {
   } : {}
 
   # Memory in MB. The alarm fires at 90% of the hard limit.
+  #
+  # CPU is a reservation out of an instance's 2048 units, not a limit. Without one, tasks are placed by memory alone and
+  # four web tasks share one instance's two cores. At 640, an instance holds three web tasks and a worker, which is what a
+  # deploy needs, and a fourth web task brings up another instance.
   intercode_ecs_processes = {
     web = {
       command            = ["bundle", "exec", "bin/rails", "server", "-p", "3000", "-b", "0.0.0.0"]
+      cpu                = 640
       memory             = 1280
       memory_reservation = 900
       port_mappings      = [{ containerPort = 3000, hostPort = 0, protocol = "tcp" }]
@@ -58,6 +63,7 @@ locals {
     }
     shoryuken = {
       command            = ["bundle", "exec", "shoryuken", "--rails", "-C", "config/shoryuken.yml"]
+      cpu                = 128
       memory             = 768
       memory_reservation = 700
       port_mappings      = []
@@ -279,6 +285,7 @@ resource "aws_ecs_task_definition" "intercode" {
     image             = local.intercode_ecs_image
     command           = each.value.command
     essential         = true
+    cpu               = each.value.cpu
     memory            = each.value.memory
     memoryReservation = each.value.memory_reservation
     portMappings      = each.value.port_mappings
@@ -318,6 +325,8 @@ resource "aws_lb_target_group" "intercode" {
   protocol             = "HTTP"
   target_type          = "instance"
   deregistration_delay = 30
+  # Tasks aren't spread evenly across instances, and the ones sharing a busy instance are slower. This sends them less.
+  load_balancing_algorithm_type = "least_outstanding_requests"
 
   health_check {
     path    = "/healthz"
