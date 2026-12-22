@@ -47,12 +47,21 @@ locals {
       memory             = 1280
       memory_reservation = 900
       port_mappings      = [{ containerPort = 3000, hostPort = 0, protocol = "tcp" }]
+      # The load balancer checks the same path. This one also shows each task's health in ECS.
+      health_check = {
+        command     = ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:3000/healthz || exit 1"]
+        interval    = 30
+        timeout     = 5
+        retries     = 3
+        startPeriod = 120
+      }
     }
     shoryuken = {
       command            = ["bundle", "exec", "shoryuken", "--rails", "-C", "config/shoryuken.yml"]
       memory             = 768
       memory_reservation = 700
       port_mappings      = []
+      health_check       = null
     }
   }
 }
@@ -253,6 +262,7 @@ resource "aws_ecs_task_definition" "intercode" {
     memory            = each.value.memory
     memoryReservation = each.value.memory_reservation
     portMappings      = each.value.port_mappings
+    healthCheck       = each.value.health_check
     environment = [
       for name, value in merge(local.intercode_ecs_environment, local.intercode_ecs_autoscaling_environment) :
       { name = name, value = value }
@@ -444,6 +454,7 @@ locals {
   intercode_external_certificates_issued = toset([
     "*.beconlarp.com",
     "*.festivalofthelarps.com",
+    "*.tapestrieslarp.org",
     "thepitch.aegames.org",
     "5pi-con.natbudin.com",
   ])
