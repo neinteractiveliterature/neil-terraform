@@ -155,8 +155,8 @@ resource "aws_launch_template" "ecs" {
 resource "aws_autoscaling_group" "ecs" {
   name     = "neil-production-ecs"
   min_size = 1
-  # Room for Intercode's autoscaler maximum (10 web tasks and 2 workers, which take 3 instances), plus deploys and
-  # release tasks on top
+  # Room for Intercode's autoscaler maximum (10 web tasks and 2 workers, which take 4 instances). Deploys and release
+  # tasks at that size have the 2 web tasks' worth of space left over.
   max_size            = 4
   vpc_zone_identifier = [for subnet in data.aws_subnet.ecs : subnet.id]
   health_check_type   = "EC2"
