@@ -25,6 +25,11 @@ locals {
     "x-demo",
     "y"
   ])
+  # Served from the AWS load balancer through Cloudflare's proxy, instead of from Fly. A load balancer has no fixed IP,
+  # and these names have MX records, so they can't take a plain CNAME. A proxied one answers with Cloudflare's addresses,
+  # so resolvers never see a CNAME beside the MX. Just d.interconlarp.org for now, as a test.
+  interconlarp_org_aws_subdomains = toset(["d"])
+
   interconlarp_org_redirect_subdomains = {
     "a.interconlarp.org"    = "A/",
     "b.interconlarp.org"    = "B/",
@@ -166,7 +171,7 @@ resource "cloudflare_dns_record" "interconlarp_org_acme_challenge_cname" {
 }
 
 resource "cloudflare_dns_record" "interconlarp_org_convention_subdomain_cname" {
-  for_each = local.interconlarp_org_intercode_subdomains
+  for_each = setsubtract(local.interconlarp_org_intercode_subdomains, local.interconlarp_org_aws_subdomains)
 
   zone_id = cloudflare_zone.interconlarp_org.id
   name    = "${each.value}.interconlarp.org"
@@ -176,13 +181,53 @@ resource "cloudflare_dns_record" "interconlarp_org_convention_subdomain_cname" {
 }
 
 resource "cloudflare_dns_record" "interconlarp_org_convention_subdomain_aaaa" {
-  for_each = local.interconlarp_org_intercode_subdomains
+  for_each = setsubtract(local.interconlarp_org_intercode_subdomains, local.interconlarp_org_aws_subdomains)
 
   zone_id = cloudflare_zone.interconlarp_org.id
   name    = "${each.value}.interconlarp.org"
   type    = "AAAA"
   content = "2a09:8280:1::4e:bee4"
   ttl     = 1
+}
+
+resource "cloudflare_dns_record" "interconlarp_org_convention_subdomain_aws" {
+  for_each = local.interconlarp_org_aws_subdomains
+
+  zone_id = cloudflare_zone.interconlarp_org.id
+  name    = "${each.value}.interconlarp.org"
+  type    = "CNAME"
+  content = aws_lb.neil_production.dns_name
+  proxied = true
+  ttl     = 1
+
+  # Without "Full (strict)" first, Cloudflare would call the load balancer over HTTP and loop on its redirect. Cloudflare
+  # also refuses a CNAME while the name still has an AAAA record, so that has to go first.
+  depends_on = [
+    cloudflare_ruleset.interconlarp_org_config,
+    cloudflare_dns_record.interconlarp_org_convention_subdomain_aaaa,
+  ]
+}
+
+# Changes the existing A record into the CNAME, so the name is never left without an address
+moved {
+  from = cloudflare_dns_record.interconlarp_org_convention_subdomain_cname["d"]
+  to   = cloudflare_dns_record.interconlarp_org_convention_subdomain_aws["d"]
+}
+
+# The zone stays "flexible", which its S3 redirects need. This overrides that for the hosts served from AWS.
+resource "cloudflare_ruleset" "interconlarp_org_config" {
+  zone_id = cloudflare_zone.interconlarp_org.id
+  name    = "default"
+  kind    = "zone"
+  phase   = "http_config_settings"
+
+  rules = [{
+    description       = "Full (strict) TLS to the AWS load balancer"
+    expression        = "http.host in {${join(" ", [for subdomain in sort(local.interconlarp_org_aws_subdomains) : "\"${subdomain}.interconlarp.org\""])}}"
+    action            = "set_config"
+    action_parameters = { ssl = "strict" }
+    enabled           = true
+  }]
 }
 
 module "interconlarp_org_convention_subdomain_forwardemail_receiving_domain" {
