@@ -27,8 +27,9 @@ locals {
   ])
   # Served from the AWS load balancer through Cloudflare's proxy, instead of from Fly. A load balancer has no fixed IP,
   # and these names have MX records, so they can't take a plain CNAME. A proxied one answers with Cloudflare's addresses,
-  # so resolvers never see a CNAME beside the MX. Just d.interconlarp.org for now, as a test.
-  interconlarp_org_aws_subdomains = toset(["d"])
+  # so resolvers never see a CNAME beside the MX. Every past Intercon so far; "y" stays on Fly, which autoscales for its
+  # signups, until cutover.
+  interconlarp_org_aws_subdomains = setsubtract(local.interconlarp_org_intercode_subdomains, ["y"])
 
   interconlarp_org_redirect_subdomains = {
     "a.interconlarp.org"    = "A/",
@@ -208,7 +209,8 @@ resource "cloudflare_dns_record" "interconlarp_org_convention_subdomain_aws" {
   ]
 }
 
-# Changes the existing A record into the CNAME, so the name is never left without an address
+# Carries each existing A record over to the CNAME resource. Changing its type replaces it, so the name has no address for
+# a moment during the apply.
 moved {
   from = cloudflare_dns_record.interconlarp_org_convention_subdomain_cname["d"]
   to   = cloudflare_dns_record.interconlarp_org_convention_subdomain_aws["d"]
