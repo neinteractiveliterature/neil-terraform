@@ -234,3 +234,20 @@ output "neil_production_alb_dns_name" {
   description = "DNS name of the production load balancer."
   value       = aws_lb.neil_production.dns_name
 }
+
+# The t4g instances run in "unlimited" credit mode, so sustained load costs extra instead of slowing them down. Says when
+# that passes about $1 a day (60 credits are one vCPU-hour, billed at $0.04).
+resource "aws_cloudwatch_metric_alarm" "neil_production_ecs_surplus_cpu_charges" {
+  alarm_name          = "NEIL ECS surplus CPU charges"
+  alarm_description   = "The ECS instances have been billed for more than 1500 surplus CPU credits (about $1) in a day."
+  namespace           = "AWS/EC2"
+  metric_name         = "CPUSurplusCreditsCharged"
+  dimensions          = { AutoScalingGroupName = aws_autoscaling_group.ecs.name }
+  statistic           = "Sum"
+  period              = 86400
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 1500
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [module.intercode_aws_resources.alarm_sns_topic_arn]
+}
