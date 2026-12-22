@@ -153,9 +153,9 @@ resource "aws_iam_role_policy" "intercode_ecs_deploy" {
         Condition = { ArnEquals = { "ecs:cluster" = aws_ecs_cluster.neil_production.arn } }
       },
       {
-        # This action doesn't support resource-level permissions
+        # These actions don't support resource-level permissions
         Effect   = "Allow"
-        Action   = "ecs:DescribeTaskDefinition"
+        Action   = ["ecs:DescribeTaskDefinition", "ecs:RegisterTaskDefinition"]
         Resource = "*"
       },
       {
@@ -234,6 +234,13 @@ resource "aws_ecs_task_definition" "intercode" {
   }])
 }
 
+# The latest revision, which is often one the release workflow registered
+data "aws_ecs_task_definition" "intercode" {
+  for_each = local.intercode_ecs_processes
+
+  task_definition = aws_ecs_task_definition.intercode[each.key].family
+}
+
 resource "aws_lb_target_group" "intercode" {
   name                 = "intercode-production"
   vpc_id               = aws_vpc.main.id
@@ -251,10 +258,14 @@ resource "aws_lb_target_group" "intercode" {
 resource "aws_ecs_service" "intercode" {
   for_each = local.intercode_ecs_processes
 
-  name            = "intercode_production_${each.key}"
-  cluster         = aws_ecs_cluster.neil_production.id
-  task_definition = aws_ecs_task_definition.intercode[each.key].arn
-  desired_count   = each.key == "web" ? local.intercode_ecs_web_count : local.intercode_ecs_worker_count
+  name    = "intercode_production_${each.key}"
+  cluster = aws_ecs_cluster.neil_production.id
+  # Whichever is newer of our revision and the latest release's, so that applying doesn't roll a release back
+  task_definition = "${aws_ecs_task_definition.intercode[each.key].family}:${max(
+    aws_ecs_task_definition.intercode[each.key].revision,
+    data.aws_ecs_task_definition.intercode[each.key].revision,
+  )}"
+  desired_count = each.key == "web" ? local.intercode_ecs_web_count : local.intercode_ecs_worker_count
 
   # A deploy can fit one extra web task on the instance, but not an extra web task and an extra worker
   deployment_minimum_healthy_percent = each.key == "web" ? 100 : 0
