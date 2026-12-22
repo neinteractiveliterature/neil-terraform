@@ -4,10 +4,14 @@
 locals {
   intercode_ecs_image = "ghcr.io/neinteractiveliterature/intercode:latest"
 
-  # To add capacity for a signup round, raise this and apply; the second instance comes and goes to match
+  # Turn on at cutover, to let the app's autoscaler set how many tasks each service runs
+  intercode_ecs_autoscaling = false
+
+  # Task counts the services are created with. Changing these doesn't affect existing services, since the autoscaler
+  # owns their counts; use "aws ecs update-service --desired-count" instead.
   intercode_ecs_web_count = 2
 
-  # Keep at 0 until cutover. A worker here reads the same SQS queues as the Fly workers, so it would take production jobs.
+  # A worker here reads the same SQS queues as the Fly workers, so it takes production jobs
   intercode_ecs_worker_count = 0
 
   # What fly.toml's [env] sets, less what's in SSM (AWS_REGION), since ECS rejects a name given both ways. ECS injects
@@ -23,6 +27,13 @@ locals {
     RUBY_YJIT_ENABLE         = "1"
     WEB_CONCURRENCY          = "0"
   }
+
+  # What the app's ECS hosting adapter needs. Without these it leaves the services alone.
+  intercode_ecs_autoscaling_environment = local.intercode_ecs_autoscaling ? {
+    ECS_CLUSTER        = aws_ecs_cluster.neil_production.name
+    ECS_WEB_SERVICE    = "intercode_production_web"
+    ECS_WORKER_SERVICE = "intercode_production_shoryuken"
+  } : {}
 
   # Memory in MB. The alarm fires at 90% of the hard limit.
   intercode_ecs_processes = {
@@ -108,6 +119,26 @@ data "aws_iam_openid_connect_provider" "github_actions" {
   url = "https://token.actions.githubusercontent.com"
 }
 
+# What the running app may do with this role. Its other AWS access still comes from the access key in SSM.
+resource "aws_iam_role" "intercode_ecs_task" {
+  name               = "intercode-ecs-task"
+  assume_role_policy = local.ecs_tasks_assume_role_policy
+}
+
+resource "aws_iam_role_policy" "intercode_ecs_task_autoscaling" {
+  name = "autoscaling"
+  role = aws_iam_role.intercode_ecs_task.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["ecs:DescribeServices", "ecs:UpdateService"]
+      Resource = [for service in aws_ecs_service.intercode : service.id]
+    }]
+  })
+}
+
 # For the intercode repository's release workflow: run release:perform as a one-off task, then redeploy the services
 resource "aws_iam_role" "intercode_ecs_deploy" {
   name = "intercode-ecs-deploy"
@@ -161,7 +192,7 @@ resource "aws_iam_role_policy" "intercode_ecs_deploy" {
       {
         Effect    = "Allow"
         Action    = "iam:PassRole"
-        Resource  = aws_iam_role.intercode_ecs_execution.arn
+        Resource  = [aws_iam_role.intercode_ecs_execution.arn, aws_iam_role.intercode_ecs_task.arn]
         Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } }
       },
     ]
@@ -202,6 +233,7 @@ resource "aws_ecs_task_definition" "intercode" {
   requires_compatibilities = ["EC2"]
   network_mode             = "bridge"
   execution_role_arn       = aws_iam_role.intercode_ecs_execution.arn
+  task_role_arn            = aws_iam_role.intercode_ecs_task.arn
 
   runtime_platform {
     cpu_architecture        = "ARM64"
@@ -216,7 +248,10 @@ resource "aws_ecs_task_definition" "intercode" {
     memory            = each.value.memory
     memoryReservation = each.value.memory_reservation
     portMappings      = each.value.port_mappings
-    environment       = [for name, value in local.intercode_ecs_environment : { name = name, value = value }]
+    environment = [
+      for name, value in merge(local.intercode_ecs_environment, local.intercode_ecs_autoscaling_environment) :
+      { name = name, value = value }
+    ]
     secrets = [
       for index, name in data.aws_ssm_parameters_by_path.intercode.names :
       { name = basename(name), valueFrom = data.aws_ssm_parameters_by_path.intercode.arns[index] }
@@ -281,6 +316,10 @@ resource "aws_ecs_service" "intercode" {
   ordered_placement_strategy {
     type  = "spread"
     field = "instanceId"
+  }
+
+  lifecycle {
+    ignore_changes = [desired_count]
   }
 
   deployment_circuit_breaker {
