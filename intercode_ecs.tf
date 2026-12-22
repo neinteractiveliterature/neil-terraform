@@ -153,6 +153,26 @@ resource "aws_iam_role_policy" "intercode_ecs_task_autoscaling" {
   })
 }
 
+# The channels that ECS Exec sends shell sessions over. None of these actions can be limited to particular resources.
+resource "aws_iam_role_policy" "intercode_ecs_task_exec" {
+  name = "exec"
+  role = aws_iam_role.intercode_ecs_task.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect = "Allow"
+      Action = [
+        "ssmmessages:CreateControlChannel",
+        "ssmmessages:CreateDataChannel",
+        "ssmmessages:OpenControlChannel",
+        "ssmmessages:OpenDataChannel",
+      ]
+      Resource = "*"
+    }]
+  })
+}
+
 # For the intercode repository's release workflow: run release:perform as a one-off task, then redeploy the services
 resource "aws_iam_role" "intercode_ecs_deploy" {
   name = "intercode-ecs-deploy"
@@ -322,6 +342,8 @@ resource "aws_ecs_service" "intercode" {
   deployment_maximum_percent         = each.key == "web" ? 150 : 100
 
   health_check_grace_period_seconds = each.key == "web" ? 120 : null
+  # Lets "aws ecs execute-command" open a shell in a running task. Tasks started before this was turned on need replacing.
+  enable_execute_command = true
 
   capacity_provider_strategy {
     capacity_provider = aws_ecs_capacity_provider.ec2.name
