@@ -438,6 +438,77 @@ resource "aws_cloudwatch_metric_alarm" "ecs_cpu_surplus_charged" {
   }
 }
 
+locals {
+  intercode_alb_alarm_dimensions    = { LoadBalancer = aws_lb.neil_production.arn_suffix }
+  intercode_target_alarm_dimensions = merge(local.intercode_alb_alarm_dimensions, { TargetGroup = aws_lb_target_group.intercode.arn_suffix })
+
+  # In the 30 days to 2026-12-22, Fly's busiest five minutes had 8 server errors
+  intercode_alb_alarms = {
+    "app errors" = {
+      description         = "The app returned more than 10 server errors in 5 minutes."
+      metric_name         = "HTTPCode_Target_5XX_Count"
+      dimensions          = local.intercode_target_alarm_dimensions
+      statistic           = "Sum"
+      period              = 300
+      evaluation_periods  = 1
+      comparison_operator = "GreaterThanThreshold"
+      threshold           = 10
+      treat_missing_data  = "notBreaching"
+    }
+    "load balancer errors" = {
+      description         = "The load balancer itself answered more than 10 requests with a server error in 5 minutes, such as when no task can take them."
+      metric_name         = "HTTPCode_ELB_5XX_Count"
+      dimensions          = local.intercode_alb_alarm_dimensions
+      statistic           = "Sum"
+      period              = 300
+      evaluation_periods  = 1
+      comparison_operator = "GreaterThanThreshold"
+      threshold           = 10
+      treat_missing_data  = "notBreaching"
+    }
+    "unhealthy tasks" = {
+      description         = "A web task has been failing the load balancer's health check for 5 minutes."
+      metric_name         = "UnHealthyHostCount"
+      dimensions          = local.intercode_target_alarm_dimensions
+      statistic           = "Maximum"
+      period              = 60
+      evaluation_periods  = 5
+      comparison_operator = "GreaterThanThreshold"
+      threshold           = 0
+      treat_missing_data  = "notBreaching"
+    }
+    "no healthy tasks" = {
+      description         = "The load balancer has had no healthy web task for 2 minutes."
+      metric_name         = "HealthyHostCount"
+      dimensions          = local.intercode_target_alarm_dimensions
+      statistic           = "Maximum"
+      period              = 60
+      evaluation_periods  = 2
+      comparison_operator = "LessThanThreshold"
+      threshold           = 1
+      # With no tasks registered at all, the metric can stop arriving
+      treat_missing_data = "breaching"
+    }
+  }
+}
+
+resource "aws_cloudwatch_metric_alarm" "intercode_alb" {
+  for_each = local.intercode_alb_alarms
+
+  alarm_name          = "intercode_production ${each.key}"
+  alarm_description   = each.value.description
+  namespace           = "AWS/ApplicationELB"
+  metric_name         = each.value.metric_name
+  dimensions          = each.value.dimensions
+  statistic           = each.value.statistic
+  period              = each.value.period
+  evaluation_periods  = each.value.evaluation_periods
+  comparison_operator = each.value.comparison_operator
+  threshold           = each.value.threshold
+  treat_missing_data  = each.value.treat_missing_data
+  alarm_actions       = [module.intercode_aws_resources.alarm_sns_topic_arn]
+}
+
 # ---------------------------------------------------------------------------
 # Certificates, replacing the ones Fly issues. One per domain, so that one that can't validate doesn't block the rest.
 # ---------------------------------------------------------------------------
