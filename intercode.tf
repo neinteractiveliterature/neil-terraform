@@ -151,6 +151,7 @@ module "intercode_aws_resources" {
 
   # Read-only Fly org token (`fly tokens create readonly <org>`), seeded out of band at
   # /neil-terraform/intercode_fly_metrics_token. Lets the autoscaler watch the web machines' CPU burst balance.
+  # Unused since the Fly workers, which ran the Fly autoscaler, were stopped. It goes when the Fly app does.
   fly_metrics = {
     token    = local.secrets["intercode_fly_metrics_token"]
     org_slug = local.fly_org_slug

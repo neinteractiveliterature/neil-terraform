@@ -1,18 +1,17 @@
-# Intercode on the shared ECS cluster (ecs-cluster.tf). This runs beside the Fly app until cutover: nothing here changes
-# where any hostname points.
+# Intercode's production deployment, on the shared ECS cluster (ecs-cluster.tf). The Fly app still serves web requests for
+# the hosts that haven't moved yet, against the same database. Nothing here changes where any hostname points.
 
 locals {
   intercode_ecs_image = "ghcr.io/neinteractiveliterature/intercode:latest"
 
-  # Lets the app's autoscaler set how many tasks each service runs. Fly's autoscaler runs from the same scheduled job, so
-  # until cutover each platform is scaled by whichever runs its own workers pick up.
+  # Lets the app's autoscaler set how many tasks each service runs
   intercode_ecs_autoscaling = true
 
   # Task counts the services are created with. Changing these doesn't affect existing services, since the autoscaler
   # owns their counts; use "aws ecs update-service --desired-count" instead.
   intercode_ecs_web_count = 2
 
-  # A worker here reads the same SQS queues as the Fly workers, so it takes production jobs
+  # These run all of production's background jobs; Fly has no workers
   intercode_ecs_worker_count = 1
 
   # What fly.toml's [env] sets, less what's in SSM (AWS_REGION), since ECS rejects a name given both ways. ECS injects
@@ -255,8 +254,8 @@ resource "github_actions_variable" "intercode_ecs_deploy_role_arn" {
   depends_on = [aws_iam_role_policy.intercode_ecs_deploy]
 }
 
-# Runs release:perform as a one-off task before the ECS services are updated. Fly's release_command runs it too, against
-# the same database, but the ECS job waits for Fly's, so the two don't overlap and there's nothing left to migrate.
+# Runs release:perform (database migrations and so on) as a one-off task before the ECS services are updated. The release
+# workflow deploys to Fly after this, against the already migrated database.
 resource "github_actions_variable" "intercode_ecs_run_release_task" {
   repository    = github_repository.intercode.name
   variable_name = "ECS_RUN_RELEASE_TASK"
