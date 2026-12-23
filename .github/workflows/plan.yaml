@@ -16,6 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     # Waits for a reviewer. Read the diff first: everything it runs gets the plan role and the tokens below.
     environment: plan
+    # One plan at a time across all pull requests: each reads enough from Cloudflare that several at once hit its rate limit
+    concurrency:
+      group: tofu-plan
+      queue: max
     permissions:
       contents: read
       id-token: write
