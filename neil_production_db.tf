@@ -11,7 +11,7 @@ resource "aws_db_parameter_group" "production_pg17" {
   parameter {
     apply_method = "pending-reboot"
     name         = "max_connections"
-    value        = "100"
+    value        = "150"
   }
   parameter {
     apply_method = "pending-reboot"
