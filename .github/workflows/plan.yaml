@@ -48,9 +48,13 @@ jobs:
         # The excluded secret holds the personal Sentry token of whoever applies, so CI would always show it changing.
         # -lock=false because the role can't write to the state bucket.
         run: |
-          tofu plan -input=false -lock=false -out=tfplan \
-            -exclude=github_actions_secret.rotator_sentry_auth_token >/dev/null 2>&1 ||
-            { echo "::error::tofu plan failed. Run it locally for details."; exit 1; }
+          tofu plan -json -input=false -lock=false -out=tfplan \
+            -exclude=github_actions_secret.rotator_sentry_auth_token >"$RUNNER_TEMP/plan.jsonl" 2>/dev/null ||
+            {
+              echo "::error::tofu plan failed. Where and why, as far as can safely be shown:"
+              jq -r -f scripts/plan-errors.jq "$RUNNER_TEMP/plan.jsonl" | sort | uniq -c
+              exit 1
+            }
 
       # Only addresses and actions. Never upload tfplan: it contains secrets.
       - name: Summarize
