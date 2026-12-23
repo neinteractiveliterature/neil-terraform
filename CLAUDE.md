@@ -44,7 +44,7 @@ rejected as a way to automate it (can't detect drift, silently desyncs instead o
 
 Most nontrivial resources come from two external module sources, both pinned to a commit
 hash held in a local in `module_versions.tf`; use `${local.neil_modules_ref}` or `${local.intercode_ref}` as the `ref` of
-any new source. Run `scripts/bump-modules.sh` to move the pins to the latest `main`:
+any new source. Intercode sources use GitHub's commit archive URL, which downloads far faster than a git clone. Run `scripts/bump-modules.sh` to move the pins to the latest `main`:
 
 - `github.com/neinteractiveliterature/neil-terraform-modules` — generic building blocks:
   `cloudflare_permissions`, `cloudflare_apex_redirect`, `cloudfront_with_acm`,

@@ -112,7 +112,7 @@ resource "stripe_webhook_endpoint" "intercode_connect" {
 }
 
 module "intercode_aws_resources" {
-  source = "github.com/neinteractiveliterature/intercode//terraform/modules/intercode_aws_resources?ref=${local.intercode_ref}"
+  source = "https://github.com/neinteractiveliterature/intercode/archive/${local.intercode_ref}.tar.gz//intercode-${local.intercode_ref}/terraform/modules/intercode_aws_resources"
 
   name                     = "intercode_production"
   s3_bucket_name           = "intercode2-production"
@@ -180,7 +180,7 @@ resource "aws_iam_group_policy" "intercode_production_rds_iam_auth" {
 }
 
 module "intercode_sentry" {
-  source = "github.com/neinteractiveliterature/intercode//terraform/modules/sentry?ref=${local.intercode_ref}"
+  source = "https://github.com/neinteractiveliterature/intercode/archive/${local.intercode_ref}.tar.gz//intercode-${local.intercode_ref}/terraform/modules/sentry"
 
   ssm_name             = "intercode_production"
   organization         = sentry_organization.neil.slug
