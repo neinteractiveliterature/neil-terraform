@@ -20,6 +20,7 @@ provider "registry.opentofu.org/cloudflare/cloudflare" {
     "zh:b746bc5455cff876a5609ddfa79cb55c79fa2532fa7c3b073b7df1146716946e",
     "zh:e6396e475cb58c23f1069328251c73435cc61af3d592201024eb66bc54831e88",
     "zh:eb54bc62f198588d0b03c671395e03fdc6500b706b9b9f25b5a535e9c6c65941",
+    "zh:f809ab383cca0a5f83072981c64208cbd7fa67e986a86ee02dd2c82333221e32",
     "zh:fbefd69e28768521d01ced3924f81fb86cfe8179375ab068bf5104ffc304d435",
   ]
 }
@@ -363,6 +364,7 @@ provider "registry.opentofu.org/jianyuan/sentry" {
     "h1:ZKYKguidoUClhIqVAtkGNx1LNL2ERjF9fjwze0C1F1s=",
     "h1:bChJgv5nKI1qo1hmInw/soHDXRoa6L0lzcC92IDAzPM=",
     "h1:q3R0zo4evOdCHQtdILNrMiEofmWjtB5zk7ap8S8+PcA=",
+    "zh:0dde99e7b343fa01f8eefc378171fb8621bedb20f59157d6cc8e3d46c738105f",
     "zh:0fe537e9f681fc9396aff7b137bdf0cae2ac3e0feb093157252c519a1f89090d",
     "zh:174e1843288efe561d40fe9a174dd1436a04c45cec90e5aeafcc806fd3d46bee",
     "zh:41cb85dd2e2a450f3c03f1d7d295200ad0695415eb72c9a663b0bad9b6c88c27",
@@ -439,6 +441,7 @@ provider "registry.opentofu.org/stripe/stripe" {
     "zh:6651cc924318fb6bb10ce21782a7dfdd85f61d2c7e136f0a1b26147902af29de",
     "zh:6adf598052cb8450f4fbdf7591233f773941f005f47e741001766d1f58d30a7d",
     "zh:72500a011c1db17a540b690a0d8a08997878333693ef1a81e8afc2d0f7206fa5",
+    "zh:8bc8f61e496e96c81c46e1aa59bf2155b6acc80db1ea462f2ddd665748fcda7f",
     "zh:8d146fc841f383aff454682ade761150c0c2d23e0a1562f1af215094a3e9702a",
     "zh:90748db29a64d845c5480bf8e5188328281a6d056b11b27e501168785aadee68",
     "zh:cdfcc10fd52714c4c9bb3d2c95cae9ef1b480358604732cceefe0ba4ed1ca4c7",
