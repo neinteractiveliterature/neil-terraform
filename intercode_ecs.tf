@@ -525,6 +525,41 @@ resource "aws_cloudwatch_metric_alarm" "intercode_alb" {
   alarm_actions       = [module.intercode_aws_resources.alarm_sns_topic_arn]
 }
 
+# From 2026-11-23 to 2026-12-21, the 95th percentile of Fly's response times in any busy five minutes never passed 1.3
+# seconds. Quieter periods are ignored, since a few slow reports would be enough to set it off.
+resource "aws_cloudwatch_metric_alarm" "intercode_slow_responses" {
+  alarm_name          = "intercode_production slow responses"
+  alarm_description   = "More than 5% of requests have taken over 2 seconds for 10 minutes."
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = 2
+  evaluation_periods  = 2
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = [module.intercode_aws_resources.alarm_sns_topic_arn]
+
+  metric_query {
+    id          = "busy_p95"
+    expression  = "IF(requests >= 50, p95, 0)"
+    label       = "95th percentile response time (seconds)"
+    return_data = true
+  }
+
+  dynamic "metric_query" {
+    for_each = { p95 = "p95", requests = "SampleCount" }
+
+    content {
+      id = metric_query.key
+
+      metric {
+        namespace   = "AWS/ApplicationELB"
+        metric_name = "TargetResponseTime"
+        dimensions  = local.intercode_target_alarm_dimensions
+        period      = 300
+        stat        = metric_query.value
+      }
+    }
+  }
+}
+
 # ---------------------------------------------------------------------------
 # Certificates, replacing the ones Fly issues. One per domain, so that one that can't validate doesn't block the rest.
 # ---------------------------------------------------------------------------
