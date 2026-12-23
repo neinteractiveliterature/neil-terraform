@@ -25,6 +25,10 @@ terraform {
       source  = "stripe/stripe"
       version = "0.3.0"
     }
+    twilio = {
+      source  = "RJPearson94/twilio"
+      version = "0.27.1"
+    }
   }
   required_version = ">= 1.6"
 }
