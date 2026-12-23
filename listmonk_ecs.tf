@@ -2,9 +2,9 @@
 
 locals {
   # Moves Listmonk between Fly and ECS: the ECS service runs only while this is true, and listmonk.interactiveliterature.org
-  # points at whichever it is. Two copies against one database could each send the same scheduled campaign, so stop the
-  # Fly machine before setting this to true.
-  listmonk_on_ecs = false
+  # points at whichever it is. Two copies against one database could each send the same campaign, so change this only
+  # while none is scheduled or sending, and stop the Fly machine once the ECS task is serving.
+  listmonk_on_ecs = true
 
   # Upgrading is a matter of changing this and applying. The new task upgrades the database before it starts serving.
   listmonk_image = "listmonk/listmonk:v6.1.0"
