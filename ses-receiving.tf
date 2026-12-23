@@ -1,5 +1,5 @@
 module "intercode_ses_email_receiving" {
-  source = "github.com/neinteractiveliterature/intercode//terraform/modules/ses_email_receiving?ref=${local.intercode_ref}"
+  source = "https://github.com/neinteractiveliterature/intercode/archive/${local.intercode_ref}.tar.gz//intercode-${local.intercode_ref}/terraform/modules/ses_email_receiving"
 
   name                      = "intercode"
   inbox_bucket_name         = "intercode-inbox"
