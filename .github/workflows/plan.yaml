@@ -64,10 +64,10 @@ jobs:
           changes=$(tofu show -json tfplan | jq -r -f scripts/plan-summary.jq)
           {
             echo 'summary<<PLAN_SUMMARY_END'
-            echo "${changes:-No changes.}"
+            echo "$changes"
             echo 'PLAN_SUMMARY_END'
           } >>"$GITHUB_OUTPUT"
-          echo "${changes:-No changes.}"
+          echo "$changes" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Separate, so that the job running the branch's OpenTofu code has no write access to pull requests
   comment:
@@ -82,5 +82,5 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          printf 'Plan summary for %s:\n\n```\n%s\n```\n\nRepository merge settings aren'\''t checked in CI.\n' "$SHA" "$SUMMARY" |
+          printf 'Plan summary for %s:\n\n%s\n\nRepository merge settings aren'\''t checked in CI.\n' "$SHA" "$SUMMARY" |
             gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file -
