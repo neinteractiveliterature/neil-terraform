@@ -82,5 +82,5 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          printf 'Plan summary for %s:\n\n```\n%s\n```\n' "$SHA" "$SUMMARY" |
+          printf 'Plan summary for %s:\n\n```\n%s\n```\n\nRepository merge settings aren'\''t checked in CI.\n' "$SHA" "$SUMMARY" |
             gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file -
