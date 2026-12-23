@@ -15,7 +15,7 @@ terraform {
     }
     sentry = {
       source  = "jianyuan/sentry"
-      version = "0.15.6"
+      version = "0.20.1"
     }
     null = {
       source = "hashicorp/null"
