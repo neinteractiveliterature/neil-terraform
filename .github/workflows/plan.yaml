@@ -1,0 +1,82 @@
+name: Plan
+
+on:
+  pull_request: {}
+
+permissions: {}
+
+concurrency:
+  group: plan-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    # Pull requests from forks can't assume the role, so don't ask anyone to approve them
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    # Waits for a reviewer. Read the diff first: everything it runs gets the plan role and the tokens below.
+    environment: plan
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      summary: ${{ steps.summary.outputs.summary }}
+    steps:
+      # Actions are pinned to commits because this job can read every secret
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2
+        with:
+          tofu_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6
+        with:
+          aws-region: us-east-1
+          role-to-assume: arn:aws:iam::689053117832:role/neil-terraform-ci-plan
+
+      # This repository's logs are public, so nothing tofu prints is shown. Run a failing plan locally to debug it.
+      - name: OpenTofu Init
+        run: |
+          tofu init -input=false >/dev/null 2>&1 || { echo "::error::tofu init failed. Run it locally for details."; exit 1; }
+
+      - name: OpenTofu Plan
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.PLAN_CLOUDFLARE_API_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.PLAN_GITHUB_TOKEN }}
+          SENTRY_AUTH_TOKEN: ${{ secrets.PLAN_SENTRY_AUTH_TOKEN }}
+          TF_VAR_sentry_auth_token: ${{ secrets.PLAN_SENTRY_AUTH_TOKEN }}
+        # The excluded secret holds the personal Sentry token of whoever applies, so CI would always show it changing.
+        # -lock=false because the role can't write to the state bucket.
+        run: |
+          tofu plan -input=false -lock=false -out=tfplan \
+            -exclude=github_actions_secret.rotator_sentry_auth_token >/dev/null 2>&1 ||
+            { echo "::error::tofu plan failed. Run it locally for details."; exit 1; }
+
+      # Only addresses and actions. Never upload tfplan: it contains secrets.
+      - name: Summarize
+        id: summary
+        run: |
+          changes=$(tofu show -json tfplan |
+            jq -r '.resource_changes[]? | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | "\(.change.actions | join("/")) \(.address)"')
+          {
+            echo 'summary<<PLAN_SUMMARY_END'
+            echo "${changes:-No changes.}"
+            echo 'PLAN_SUMMARY_END'
+          } >>"$GITHUB_OUTPUT"
+          echo "${changes:-No changes.}"
+
+  # Separate, so that the job running the branch's OpenTofu code has no write access to pull requests
+  comment:
+    needs: plan
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          SUMMARY: ${{ needs.plan.outputs.summary }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          printf 'Plan summary for %s:\n\n```\n%s\n```\n' "$SHA" "$SUMMARY" |
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file -
