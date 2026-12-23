@@ -131,22 +131,32 @@ module "concentral_net_convention_mx_events_forwardemail_receiving_domain" {
 }
 
 # Having an MX record breaks the wildcard CNAME, so we have to have a specific A record for each MX domain
-resource "cloudflare_dns_record" "concentral_net_convention_mx_a" {
+# Served from the AWS load balancer through Cloudflare's proxy. A proxied CNAME can sit beside the MX records, since
+# resolvers only ever see Cloudflare's addresses.
+resource "cloudflare_dns_record" "concentral_net_convention_subdomain_aws" {
   for_each = local.concentral_net_convention_mx_subdomains
 
   zone_id = cloudflare_zone.concentral_net.id
   name    = "${each.value}.concentral.net"
-  type    = "A"
-  content = "137.66.59.126"
+  type    = "CNAME"
+  content = aws_lb.neil_production.dns_name
+  proxied = true
   ttl     = 1
 }
 
-resource "cloudflare_dns_record" "concentral_net_convention_subdomain_aaaa" {
-  for_each = local.concentral_net_convention_mx_subdomains
-
+# The zone stays "flexible"; this overrides that for the hosts served from AWS.
+resource "cloudflare_ruleset" "concentral_net_config" {
   zone_id = cloudflare_zone.concentral_net.id
-  name    = "${each.value}.concentral.net"
-  type    = "AAAA"
-  content = "2a09:8280:1::4e:bee4"
-  ttl     = 1
+  name    = "default"
+  kind    = "zone"
+  phase   = "http_config_settings"
+
+  rules = [{
+    description       = "Full (strict) TLS to the AWS load balancer"
+    expression        = "http.host in {${join(" ", [for subdomain in sort(local.concentral_net_convention_mx_subdomains) : "\"${subdomain}.concentral.net\""])}}"
+    action            = "set_config"
+    action_parameters = { ssl = "strict" }
+    enabled           = true
+  }]
 }
+
