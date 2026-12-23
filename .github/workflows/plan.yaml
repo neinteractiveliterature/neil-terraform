@@ -72,15 +72,19 @@ jobs:
   # Separate, so that the job running the branch's OpenTofu code has no write access to pull requests
   comment:
     needs: plan
+    # Also runs when the plan fails, so that the comment can't be left showing an older commit's plan
+    if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
     steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          SUMMARY: ${{ needs.plan.outputs.summary }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          printf 'Plan summary for %s:\n\n%s\n\nRepository merge settings aren'\''t checked in CI.\n' "$SHA" "$SUMMARY" |
-            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file -
+      # Updates one comment in place
+      - uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
+        with:
+          header: tofu-plan
+          message: |
+            Plan summary for ${{ github.event.pull_request.head.sha }}:
+
+            ${{ needs.plan.result == 'success' && needs.plan.outputs.summary || format('❌ **The plan did not succeed.** [See the run]({0}/{1}/actions/runs/{2}).', github.server_url, github.repository, github.run_id) }}
+
+            Repository merge settings aren't checked in CI.
