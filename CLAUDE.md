@@ -20,7 +20,9 @@ This is infra-as-code, not an application — there is no build/test suite. The 
   automatically; you need an active `aws sso login --profile neil` session first.
 - `tofu validate`, `tofu fmt` — also run in CI (`.github/workflows/terraform.yaml`) on every push:
   `tofu fmt -check`, `tofu init -backend=false -input=false`, `tofu validate`. Run these yourself before considering
-  a change done; CI does not run `plan`/`apply`.
+  a change done.
+- `.github/workflows/plan.yaml` runs `tofu plan` on pull requests once a reviewer approves the `plan` environment, and
+  posts only resource addresses and actions, because logs here are public (`ci_plan.tf`).
 - No CI step ever applies — applies are run locally by a human.
 
 ## Secrets
