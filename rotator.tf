@@ -220,6 +220,18 @@ resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
         Resource = "arn:aws:logs:us-east-1:${data.aws_caller_identity.current.account_id}:log-group::log-stream:"
       },
       {
+        # The schedules that run sweeps, such as the daily clean-up of work claims
+        Sid    = "ManageSweepSchedules"
+        Effect = "Allow"
+        Action = [
+          "scheduler:CreateSchedule",
+          "scheduler:GetSchedule",
+          "scheduler:UpdateSchedule",
+          "scheduler:DeleteSchedule",
+        ]
+        Resource = "arn:aws:scheduler:us-east-1:${data.aws_caller_identity.current.account_id}:schedule/default/rotator-production-*"
+      },
+      {
         Sid    = "ManageApplicationFunctions"
         Effect = "Allow"
         Action = [
