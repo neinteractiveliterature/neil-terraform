@@ -67,7 +67,15 @@ locals {
       memory             = 768
       memory_reservation = 700
       port_mappings      = []
-      health_check       = null
+      # The app touches a file per queue each time it polls that queue (lib/intercode/shoryuken_heartbeat.rb). Unhealthy if
+      # any has stopped updating. A queue whose threads are all busy isn't polled, hence the generous 15 minutes.
+      health_check = {
+        command     = ["CMD-SHELL", "test -n \"$(find /tmp/shoryuken-heartbeat -type f)\" && test -z \"$(find /tmp/shoryuken-heartbeat -type f -mmin +15)\" || exit 1"]
+        interval    = 30
+        timeout     = 5
+        retries     = 3
+        startPeriod = 120
+      }
     }
   }
 }
