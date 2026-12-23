@@ -45,38 +45,46 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.PLAN_GITHUB_TOKEN }}
           SENTRY_AUTH_TOKEN: ${{ secrets.PLAN_SENTRY_AUTH_TOKEN }}
           TF_VAR_sentry_auth_token: ${{ secrets.PLAN_SENTRY_AUTH_TOKEN }}
-        # The excluded secret holds the personal Sentry token of whoever applies, so CI would always show it changing.
+        # The excluded secrets hold the personal Sentry token of whoever applies, so CI would always show them changing.
         # -lock=false because the role can't write to the state bucket.
         run: |
-          tofu plan -input=false -lock=false -out=tfplan \
-            -exclude=github_actions_secret.rotator_sentry_auth_token >/dev/null 2>&1 ||
-            { echo "::error::tofu plan failed. Run it locally for details."; exit 1; }
+          tofu plan -json -input=false -lock=false -out=tfplan \
+            -exclude=github_actions_secret.rotator_sentry_auth_token \
+            -exclude=github_actions_secret.larp_library_sentry_auth_token >"$RUNNER_TEMP/plan.jsonl" 2>/dev/null ||
+            {
+              echo "::error::tofu plan failed. Where and why, as far as can safely be shown:"
+              jq -r -f scripts/plan-errors.jq "$RUNNER_TEMP/plan.jsonl" | sort | uniq -c
+              exit 1
+            }
 
-      # Only addresses and actions. Never upload tfplan: it contains secrets.
+      # Only addresses, actions and attribute names. Never upload tfplan: it contains secrets.
       - name: Summarize
         id: summary
         run: |
-          changes=$(tofu show -json tfplan |
-            jq -r '.resource_changes[]? | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | "\(.change.actions | join("/")) \(.address)"')
+          changes=$(tofu show -json tfplan | jq -r -f scripts/plan-summary.jq)
           {
             echo 'summary<<PLAN_SUMMARY_END'
-            echo "${changes:-No changes.}"
+            echo "$changes"
             echo 'PLAN_SUMMARY_END'
           } >>"$GITHUB_OUTPUT"
-          echo "${changes:-No changes.}"
+          echo "$changes" | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Separate, so that the job running the branch's OpenTofu code has no write access to pull requests
   comment:
     needs: plan
+    # Also runs when the plan fails, so that the comment can't be left showing an older commit's plan
+    if: ${{ !cancelled() && needs.plan.result != 'skipped' }}
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
     steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          SUMMARY: ${{ needs.plan.outputs.summary }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          printf 'Plan summary for %s:\n\n```\n%s\n```\n' "$SHA" "$SUMMARY" |
-            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file -
+      # Updates one comment in place
+      - uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
+        with:
+          header: tofu-plan
+          message: |
+            Plan summary for ${{ github.event.pull_request.head.sha }}:
+
+            ${{ needs.plan.result == 'success' && needs.plan.outputs.summary || format('❌ **The plan did not succeed.** [See the run]({0}/{1}/actions/runs/{2}).', github.server_url, github.repository, github.run_id) }}
+
+            Repository merge settings aren't checked in CI.

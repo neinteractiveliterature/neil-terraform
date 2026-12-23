@@ -22,7 +22,7 @@ This is infra-as-code, not an application — there is no build/test suite. The 
   `tofu fmt -check`, `tofu init -backend=false -input=false`, `tofu validate`. Run these yourself before considering
   a change done.
 - `.github/workflows/plan.yaml` runs `tofu plan` on pull requests once a reviewer approves the `plan` environment, and
-  posts only resource addresses and actions, because logs here are public (`ci_plan.tf`).
+  posts only resource addresses, actions and changed attribute names, because logs here are public (`ci_plan.tf`).
 - No CI step ever applies — applies are run locally by a human.
 
 ## Secrets
