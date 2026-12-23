@@ -112,7 +112,7 @@ resource "stripe_webhook_endpoint" "intercode_connect" {
 }
 
 module "intercode_aws_resources" {
-  source = "github.com/neinteractiveliterature/intercode//terraform/modules/intercode_aws_resources?ref=5d02be400c7efcb92a1171642b987fdcdbb972d1"
+  source = "github.com/neinteractiveliterature/intercode//terraform/modules/intercode_aws_resources?ref=${local.intercode_ref}"
 
   name                     = "intercode_production"
   s3_bucket_name           = "intercode2-production"
@@ -180,7 +180,7 @@ resource "aws_iam_group_policy" "intercode_production_rds_iam_auth" {
 }
 
 module "intercode_sentry" {
-  source = "github.com/neinteractiveliterature/intercode//terraform/modules/sentry?ref=5d02be400c7efcb92a1171642b987fdcdbb972d1"
+  source = "github.com/neinteractiveliterature/intercode//terraform/modules/sentry?ref=${local.intercode_ref}"
 
   ssm_name             = "intercode_production"
   organization         = sentry_organization.neil.slug
@@ -214,7 +214,7 @@ resource "cloudflare_dns_record" "uploads_neilhosting_net" {
 }
 
 module "uploads_neilhosting_net_cloudfront" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=78c6946f465e0053374fd0fca834ea2e02b48b95"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${local.neil_modules_ref}"
 
   domain_name              = "uploads.neilhosting.net"
   origin_id                = "intercode"
@@ -234,7 +234,7 @@ resource "cloudflare_dns_record" "assets_neilhosting_net" {
 }
 
 module "assets_neilhosting_net_cloudfront" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=78c6946f465e0053374fd0fca834ea2e02b48b95"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${local.neil_modules_ref}"
 
   domain_name = local.intercode_assets_host
   origin_id   = "intercode"

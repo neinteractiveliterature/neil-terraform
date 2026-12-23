@@ -120,7 +120,7 @@ resource "cloudflare_zone_setting" "larplibrary_org_ssl" {
 }
 
 module "larplibrary_org_apex_redirect" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=78c6946f465e0053374fd0fca834ea2e02b48b95"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${local.neil_modules_ref}"
 
   zone_id                       = cloudflare_zone.larplibrary_org.id
   domain_name                   = "larplibrary.org"
@@ -138,7 +138,7 @@ resource "cloudflare_dns_record" "larplibrary_org_spf" {
 }
 
 module "larplibrary_org_forwardemail_receiving_domain" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=78c6946f465e0053374fd0fca834ea2e02b48b95"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.larplibrary_org.id
   name              = "larplibrary.org"
@@ -155,7 +155,7 @@ resource "cloudflare_dns_record" "assets_larplibrary_org" {
 
 
 module "assets_larplibrary_org_cloudfront" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=78c6946f465e0053374fd0fca834ea2e02b48b95"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${local.neil_modules_ref}"
 
   domain_name              = "assets.larplibrary.org"
   origin_id                = "larplibrary"
@@ -191,7 +191,7 @@ resource "github_actions_secret" "larp_library_fly_api_token" {
 # are deployed. This creates the deploy role the release workflow assumes and the AWS_OIDC_ROLE / CLOUDFLARE_* secrets it
 # reads. "library.interactiveliterature.org" redirects to the app, so SST needs to write that zone as well as larplibrary.org.
 module "larp_library_sst_github_deployment" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=78c6946f465e0053374fd0fca834ea2e02b48b95"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=${local.neil_modules_ref}"
 
   app_name              = "larp-library"
   cloudflare_account_id = cloudflare_account.neil.id
