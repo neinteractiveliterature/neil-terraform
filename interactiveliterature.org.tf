@@ -304,6 +304,28 @@ module "www_interactiveliterature_org_sst_github_deployment" {
   writable_cloudflare_zones = [cloudflare_zone.interactiveliterature_org.id]
 }
 
+# The website limits its server function's concurrency, which the module's policy doesn't allow. The function's name is
+# truncated to "neil-websit-…".
+resource "aws_iam_role_policy" "www_interactiveliterature_org_deploy_concurrency" {
+  name = "function-concurrency"
+  role = reverse(split("/", module.www_interactiveliterature_org_sst_github_deployment.aws_deploy_oidc_role))[0]
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid    = "ManageFunctionConcurrency"
+        Effect = "Allow"
+        Action = [
+          "lambda:PutFunctionConcurrency",
+          "lambda:DeleteFunctionConcurrency",
+        ]
+        Resource = "arn:aws:lambda:us-east-1:${data.aws_caller_identity.current.account_id}:function:neil-websit*"
+      },
+    ]
+  })
+}
+
 output "www_interactiveliterature_org_smtp_url" {
   sensitive = true
   value     = module.www_interactiveliterature_org_sst_github_deployment.smtp_url
