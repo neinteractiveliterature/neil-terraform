@@ -290,7 +290,7 @@ resource "cloudflare_dns_record" "interconlarp_org_wildcard_cname" {
   zone_id = cloudflare_zone.interconlarp_org.id
   name    = "*.interconlarp.org"
   type    = "CNAME"
-  content = "intercode.fly.dev"
+  content = aws_lb.neil_production.dns_name
   ttl     = 1
 }
 

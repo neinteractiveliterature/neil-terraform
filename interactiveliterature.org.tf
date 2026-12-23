@@ -18,7 +18,8 @@ locals {
     "wintercon2022",
     "lbc-2023",
     "lbc-2024",
-    "lbc-2025"
+    "lbc-2025",
+    "lbc-2026"
   ])
   interactiveliterature_org_redirects = {
     "interactiveliterature.org"       = "www.interactiveliterature.org"
@@ -257,7 +258,7 @@ resource "cloudflare_dns_record" "interactiveliterature_org_wildcard_cname" {
   zone_id = cloudflare_zone.interactiveliterature_org.id
   name    = "*.interactiveliterature.org"
   type    = "CNAME"
-  content = "intercode.fly.dev"
+  content = aws_lb.neil_production.dns_name
   ttl     = 1
 }
 

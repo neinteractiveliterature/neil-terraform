@@ -108,7 +108,7 @@ resource "cloudflare_dns_record" "neilhosting_net_wildcard_cname" {
   zone_id = cloudflare_zone.neilhosting_net.id
   name    = "*.neilhosting.net"
   type    = "CNAME"
-  content = "intercode.fly.dev"
+  content = aws_lb.neil_production.dns_name
   ttl     = 1
 }
 
