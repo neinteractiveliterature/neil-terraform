@@ -45,23 +45,23 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.PLAN_GITHUB_TOKEN }}
           SENTRY_AUTH_TOKEN: ${{ secrets.PLAN_SENTRY_AUTH_TOKEN }}
           TF_VAR_sentry_auth_token: ${{ secrets.PLAN_SENTRY_AUTH_TOKEN }}
-        # The excluded secret holds the personal Sentry token of whoever applies, so CI would always show it changing.
+        # The excluded secrets hold the personal Sentry token of whoever applies, so CI would always show them changing.
         # -lock=false because the role can't write to the state bucket.
         run: |
           tofu plan -json -input=false -lock=false -out=tfplan \
-            -exclude=github_actions_secret.rotator_sentry_auth_token >"$RUNNER_TEMP/plan.jsonl" 2>/dev/null ||
+            -exclude=github_actions_secret.rotator_sentry_auth_token \
+            -exclude=github_actions_secret.larp_library_sentry_auth_token >"$RUNNER_TEMP/plan.jsonl" 2>/dev/null ||
             {
               echo "::error::tofu plan failed. Where and why, as far as can safely be shown:"
               jq -r -f scripts/plan-errors.jq "$RUNNER_TEMP/plan.jsonl" | sort | uniq -c
               exit 1
             }
 
-      # Only addresses and actions. Never upload tfplan: it contains secrets.
+      # Only addresses, actions and attribute names. Never upload tfplan: it contains secrets.
       - name: Summarize
         id: summary
         run: |
-          changes=$(tofu show -json tfplan |
-            jq -r '.resource_changes[]? | select(.change.actions != ["no-op"] and .change.actions != ["read"]) | "\(.change.actions | join("/")) \(.address)"')
+          changes=$(tofu show -json tfplan | jq -r -f scripts/plan-summary.jq)
           {
             echo 'summary<<PLAN_SUMMARY_END'
             echo "${changes:-No changes.}"
