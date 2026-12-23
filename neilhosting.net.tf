@@ -1,7 +1,7 @@
 locals {
   hosted_org_subdomains = {
     "becon"      = aws_lb.neil_production.dns_name,
-    "gbls"       = "intercode.fly.dev",
+    "gbls"       = aws_lb.neil_production.dns_name,
     "tapestries" = aws_lb.neil_production.dns_name
   }
 

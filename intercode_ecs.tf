@@ -610,6 +610,7 @@ locals {
     "*.tapestrieslarp.org",
     "thepitch.aegames.org",
     "5pi-con.natbudin.com",
+    "signups.greaterbostonlarpsociety.org",
   ])
 
   # ACM asks for the same record every time this account requests a certificate for a domain. The interconlarp.org
