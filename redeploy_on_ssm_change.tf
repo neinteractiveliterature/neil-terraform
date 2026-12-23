@@ -3,7 +3,7 @@
 # The GitHub App (neil-redeploy-on-ssm-change) was created by hand, and its private key stored in SSM by hand, which
 # keeps it out of the state. Which repositories it can reach is set on its installation in GitHub.
 module "redeploy_on_ssm_change" {
-  source = "git::https://github.com/neinteractiveliterature/neil-terraform-modules.git//redeploy_on_ssm_change?ref=main"
+  source = "git::https://github.com/neinteractiveliterature/neil-terraform-modules.git//redeploy_on_ssm_change?ref=78c6946f465e0053374fd0fca834ea2e02b48b95"
 
   targets = {
     "/larp-library/production/" = { repository = "neinteractiveliterature/larp_library" }

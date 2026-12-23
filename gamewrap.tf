@@ -12,7 +12,7 @@ resource "github_repository_vulnerability_alerts" "game_wrap" {
 }
 
 module "gamewrap_sst_github_deployment" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=main"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=78c6946f465e0053374fd0fca834ea2e02b48b95"
 
   app_name              = "game-wrap"
   cloudflare_account_id = cloudflare_account.neil.id

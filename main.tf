@@ -180,7 +180,7 @@ resource "cloudflare_account" "neil" {
 }
 
 module "cloudflare_permissions" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_permissions?ref=main"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_permissions?ref=78c6946f465e0053374fd0fca834ea2e02b48b95"
 }
 
 # The account's GitHub OIDC provider, used by the app repositories' deploy roles. This repository's own CI

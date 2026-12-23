@@ -42,9 +42,8 @@ rejected as a way to automate it (can't detect drift, silently desyncs instead o
 
 ## Shared modules
 
-Most nontrivial resources come from two external module sources, both pinned to `ref=main` (a
-mutable ref, not a version tag — check the actual upstream commit if behavior seems to have changed
-underneath you):
+Most nontrivial resources come from two external module sources, both pinned to a commit
+hash. Run `scripts/bump-modules.sh` to move them to the latest `main`; don't point them back at a branch:
 
 - `github.com/neinteractiveliterature/neil-terraform-modules` — generic building blocks:
   `cloudflare_permissions`, `cloudflare_apex_redirect`, `cloudfront_with_acm`,
