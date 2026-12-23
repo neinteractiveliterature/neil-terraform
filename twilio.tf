@@ -12,8 +12,7 @@ provider "twilio" {
 }
 
 locals {
-  # Only an identifier, but SSM values are all marked sensitive, which import
-  # block IDs can't be
+  # Only an identifier, so it needn't be hidden in plans
   twilio_account_sid = nonsensitive(local.secrets["neil_terraform_twilio_account_sid"])
 
   twilio_phone_number_sids = {
@@ -94,26 +93,4 @@ resource "twilio_messaging_phone_number" "charity" {
   lifecycle {
     prevent_destroy = true
   }
-}
-
-import {
-  to = twilio_phone_number.neil_010
-  id = "/Accounts/${local.twilio_account_sid}/PhoneNumbers/${local.twilio_phone_number_sids["neil_010"]}"
-}
-
-import {
-  to = twilio_phone_number.safety
-  id = "/Accounts/${local.twilio_account_sid}/PhoneNumbers/${local.twilio_phone_number_sids["safety"]}"
-}
-
-import {
-  to = twilio_messaging_service.charity
-  id = "/Services/MG5ad581adb8fa605b8b70f9dc54f65a69"
-}
-
-import {
-  for_each = local.twilio_phone_number_sids
-
-  to = twilio_messaging_phone_number.charity[each.key]
-  id = "/Services/MG5ad581adb8fa605b8b70f9dc54f65a69/PhoneNumbers/${each.value}"
 }
