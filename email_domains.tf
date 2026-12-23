@@ -33,6 +33,6 @@ resource "aws_ses_domain_dkim" "unmanaged_domain" {
 module "managed_ses_sending_domain" {
   for_each = local.managed_sending_domains
 
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//ses_sending_domain?ref=main"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//ses_sending_domain?ref=${local.neil_modules_ref}"
   zone_id = each.value
 }

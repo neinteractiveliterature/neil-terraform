@@ -12,7 +12,7 @@ resource "github_repository_vulnerability_alerts" "rotator" {
 }
 
 module "rotator_sst_github_deployment" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=main"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=${local.neil_modules_ref}"
 
   app_name              = "rotator"
   cloudflare_account_id = cloudflare_account.neil.id

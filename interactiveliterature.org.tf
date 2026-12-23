@@ -114,7 +114,7 @@ resource "aws_s3_bucket_website_configuration" "www_interactiveliterature_org" {
 module "interactiveliterature_org_apex_redirect" {
   for_each = local.interactiveliterature_org_redirects
 
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=main"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${local.neil_modules_ref}"
 
   zone_id                       = cloudflare_zone.interactiveliterature_org.id
   domain_name                   = each.key
@@ -124,7 +124,7 @@ module "interactiveliterature_org_apex_redirect" {
 }
 
 module "interactiveliterature_org_forwardemail_receiving_domain" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=main"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.interactiveliterature_org.id
   name              = "interactiveliterature.org"
@@ -169,7 +169,7 @@ resource "cloudflare_ruleset" "interactiveliterature_org_config" {
 }
 
 module "interactiveliterature_org_convention_subdomain_forwardemail_receiving_domain" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=main"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
   for_each = setintersection(
     keys(module.forwardemail_receiving.verification_records_by_domain),
     [for subdomain in local.interactiveliterature_org_intercode_subdomains : "${subdomain}.interactiveliterature.org"]
@@ -181,7 +181,7 @@ module "interactiveliterature_org_convention_subdomain_forwardemail_receiving_do
 }
 
 module "interactiveliterature_org_convention_subdomain_events_forwardemail_receiving_domain" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=main"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
   for_each = setintersection(
     keys(module.forwardemail_receiving.verification_records_by_domain),
     [for subdomain in local.interactiveliterature_org_intercode_subdomains : "${subdomain}.events.interactiveliterature.org"]
@@ -203,7 +203,7 @@ resource "cloudflare_dns_record" "interactiveliterature_org_old_cname" {
 }
 
 module "old_interactiveliterature_org_cloudfront" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=main"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${local.neil_modules_ref}"
 
   domain_name              = "old.interactiveliterature.org"
   origin_id                = "interactiveliterature-org-s3"
@@ -292,7 +292,7 @@ resource "github_repository_vulnerability_alerts" "www_interactiveliterature_org
 }
 
 module "www_interactiveliterature_org_sst_github_deployment" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=main"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=${local.neil_modules_ref}"
 
   app_name              = "neil-website"
   cloudflare_account_id = cloudflare_account.neil.id

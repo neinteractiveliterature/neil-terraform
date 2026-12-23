@@ -14,7 +14,7 @@ locals {
 }
 
 module "intercode_assets_bucket" {
-  source = "github.com/neinteractiveliterature/intercode//terraform/modules/assets_bucket_intercode?ref=main&depth=1"
+  source = "github.com/neinteractiveliterature/intercode//terraform/modules/assets_bucket_intercode?ref=${local.intercode_ref}"
 
   bucket_name    = "intercode2-production-assets"
   retention_days = 30
