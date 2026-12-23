@@ -170,23 +170,6 @@ resource "aws_s3_bucket_versioning" "neil-terraform-state" {
   }
 }
 
-resource "aws_iam_policy" "neil-terraform-state-read" {
-  name = "neil-terraform-state-read"
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Action = [
-          "s3:GetObject"
-        ]
-        Effect   = "Allow"
-        Resource = "arn:aws:s3:::${aws_s3_bucket.neil-terraform-state.bucket}/*"
-      },
-    ]
-  })
-}
-
 resource "cloudflare_account" "neil" {
   name = "New England Interactive Literature"
 
@@ -200,13 +183,12 @@ module "cloudflare_permissions" {
   source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_permissions?ref=main"
 }
 
+# The account's GitHub OIDC provider, used by the app repositories' deploy roles. This repository's own CI
+# deliberately has no AWS role: it is public, and reading the state bucket means reading every secret in it.
 module "github-oidc" {
   source  = "terraform-module/github-oidc-provider/aws"
   version = "~> 1"
 
   create_oidc_provider = true
-  create_oidc_role     = true
-
-  repositories              = ["neinteractiveliterature/neil-terraform"]
-  oidc_role_attach_policies = [aws_iam_policy.neil-terraform-state-read.arn]
+  create_oidc_role     = false
 }

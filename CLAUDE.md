@@ -15,11 +15,11 @@ This is infra-as-code, not an application — there is no build/test suite. The 
 
 - `tofu init -backend-config=backend.hcl` — required once per checkout; `backend.hcl` is gitignored
   and holds the local `profile` (AWS SSO profile name) used to reach the state bucket. Not needed in
-  CI, which authenticates via OIDC instead.
+  CI, which runs `tofu init -backend=false` and has no AWS access.
 - `tofu plan` / `tofu apply` — `secrets.auto.tfvars` (gitignored) supplies the `aws_profile` variable
   automatically; you need an active `aws sso login --profile neil` session first.
 - `tofu validate`, `tofu fmt` — also run in CI (`.github/workflows/terraform.yaml`) on every push:
-  `tofu fmt -check`, `tofu init -input=false`, `tofu validate`. Run these yourself before considering
+  `tofu fmt -check`, `tofu init -backend=false -input=false`, `tofu validate`. Run these yourself before considering
   a change done; CI does not run `plan`/`apply`.
 - No CI step ever applies — applies are run locally by a human.
 

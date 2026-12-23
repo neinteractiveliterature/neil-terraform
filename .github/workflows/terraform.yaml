@@ -2,7 +2,6 @@ on:
   push: {}
 
 permissions:
-  id-token: write # needed for configure-aws-credentials
   contents: read
 
 jobs:
@@ -11,11 +10,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: opentofu/setup-opentofu@v2
-      - uses: aws-actions/configure-aws-credentials@v6
-        with:
-          aws-region: us-east-1
-          role-to-assume: arn:aws:iam::689053117832:role/github-oidc-provider-aws
-
       - name: OpenTofu fmt
         id: fmt
         run: tofu fmt -check
@@ -23,7 +17,7 @@ jobs:
 
       - name: OpenTofu Init
         id: init
-        run: tofu init -input=false
+        run: tofu init -backend=false -input=false
 
       - name: OpenTofu Validate
         id: validate
