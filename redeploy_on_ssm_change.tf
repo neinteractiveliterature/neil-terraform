@@ -6,7 +6,8 @@ module "redeploy_on_ssm_change" {
   source = "git::https://github.com/neinteractiveliterature/neil-terraform-modules.git//redeploy_on_ssm_change?ref=main"
 
   targets = {
-    "/rotator/production/" = { repository = "neinteractiveliterature/rotator" }
+    "/larp-library/production/" = { repository = "neinteractiveliterature/larp_library" }
+    "/rotator/production/"      = { repository = "neinteractiveliterature/rotator" }
   }
   github_app_id              = "Iv23liGuguAcsMNZcG1O"
   private_key_parameter_name = "/github-apps/redeploy/private-key"
