@@ -1,10 +1,11 @@
 # Reads `tofu show -json` of a plan and prints a Markdown table of each change's action and address, and for updates the
 # names of the top-level attributes that change. Never values: CI logs here are public.
 
-# GitHub hides these from CI's read-only token, so they always look changed there
-def hidden_merge_settings:
+# GitHub hides the merge settings from CI's read-only token, so they always look changed there. The last one isn't a
+# GitHub setting at all: the provider ignores it, and it shows up alongside the others.
+def ignored_repository_attributes:
   [ "allow_auto_merge", "allow_merge_commit", "allow_rebase_merge", "allow_squash_merge", "delete_branch_on_merge",
-    "merge_commit_message", "merge_commit_title", "squash_merge_commit_message", "squash_merge_commit_title" ];
+    "merge_commit_message", "merge_commit_title", "squash_merge_commit_message", "squash_merge_commit_title", "ignore_vulnerability_alerts_during_read" ];
 
 # Ordered from most to least worth a look, which is also the order of the rows
 def kinds:
@@ -30,8 +31,8 @@ def max_rows: 200;
         | select($change.before[$key] != $change.after[$key] or ($change.after_unknown // {})[$key] == true)
         | $key ]
     else [] end) as $changed
-  | (if .type == "github_repository" then $changed - hidden_merge_settings else $changed end) as $names
-  # An update that only touched hidden settings isn't worth a row
+  | (if .type == "github_repository" then $changed - ignored_repository_attributes else $changed end) as $names
+  # An update that only touched ignored attributes isn't worth a row
   | select($names != [] or $changed == [])
   | ($change.actions | kind) as $kind
   | {kind: $kind, rank: (kinds[$kind].rank // 4), icon: (kinds[$kind].icon // "⚪"), address, names: $names}
