@@ -328,11 +328,10 @@ resource "aws_ssm_parameter" "larp_library_better_auth_secret" {
 }
 
 # The rest of Larp Library's production secrets, which its deploy reads from SSM (its sst.config.ts). These values come
-# from elsewhere (the database and Intercode), so each is set by hand as /neil-terraform/larp_library_<name, lowercase>
-# and copied from there. To change one, change that parameter, apply, and deploy Larp Library.
+# from Intercode, so each is set by hand as /neil-terraform/larp_library_<name, lowercase> and copied from there. To
+# change one, change that parameter, apply, and deploy Larp Library.
 resource "aws_ssm_parameter" "larp_library_copied_secret" {
   for_each = toset([
-    "DATABASE_URL",
     "INTERCODE_APP_ID",
     "INTERCODE_APP_SECRET",
   ])
@@ -340,6 +339,64 @@ resource "aws_ssm_parameter" "larp_library_copied_secret" {
   name  = "/larp-library/production/${each.key}"
   type  = "SecureString"
   value = local.secrets["larp_library_${lower(each.key)}"]
+}
+
+# The database itself and its grants are in databases.tf. The password that was already in use was imported rather than
+# generated (tofu import random_password.larp_library_production_db <password>). To rotate it, replace the
+# random_password (tofu apply -replace=random_password.larp_library_production_db), which takes effect immediately, while
+# the app keeps the one it was deployed with: deploy Larp Library straight after applying.
+resource "random_password" "larp_library_production_db" {
+  length  = 32
+  special = false
+
+  # The imported password needn't match these, and mustn't be regenerated over it
+  lifecycle {
+    ignore_changes = [length, special]
+  }
+}
+
+import {
+  to = postgresql_role.larp_library_production
+  id = "larp_library_production"
+}
+
+resource "postgresql_role" "larp_library_production" {
+  name     = "larp_library_production"
+  login    = true
+  password = random_password.larp_library_production_db.result
+
+  # Only take over login/password; leave every other already-set attribute
+  # exactly as it is so import can't reset something on the live role.
+  lifecycle {
+    prevent_destroy = true
+    ignore_changes = [
+      superuser,
+      create_database,
+      create_role,
+      replication,
+      bypass_row_level_security,
+      inherit,
+      connection_limit,
+      search_path,
+      valid_until,
+      statement_timeout,
+      roles,
+      skip_reassign_owned,
+      skip_drop_role,
+    ]
+  }
+}
+
+# The parameter was one of the copied secrets above until its value was generated here
+moved {
+  from = aws_ssm_parameter.larp_library_copied_secret["DATABASE_URL"]
+  to   = aws_ssm_parameter.larp_library_database_url
+}
+
+resource "aws_ssm_parameter" "larp_library_database_url" {
+  name  = "/larp-library/production/DATABASE_URL"
+  type  = "SecureString"
+  value = "postgres://${postgresql_role.larp_library_production.name}:${urlencode(random_password.larp_library_production_db.result)}@${aws_db_instance.neil_production.endpoint}/${postgresql_database.production["larp_library_production"].name}?sslmode=require"
 }
 
 # The sst_github_deployment module's policy has no IAM role actions and a log-group statement that doesn't match how the
