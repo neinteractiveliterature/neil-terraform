@@ -58,24 +58,33 @@ resource "cloudflare_dns_record" "extraconlarp_org_acme_challenge_cname" {
   ttl     = 1
 }
 
-resource "cloudflare_dns_record" "extraconlarp_org_convention_subdomain_a" {
+# Served from the AWS load balancer through Cloudflare's proxy. A proxied CNAME can sit beside the MX records, since
+# resolvers only ever see Cloudflare's addresses.
+resource "cloudflare_dns_record" "extraconlarp_org_convention_subdomain_aws" {
   for_each = local.extraconlarp_org_intercode_subdomains
 
   zone_id = cloudflare_zone.extraconlarp_org.id
   name    = "${each.value}.extraconlarp.org"
-  type    = "A"
-  content = "137.66.59.126"
+  type    = "CNAME"
+  content = aws_lb.neil_production.dns_name
+  proxied = true
   ttl     = 1
 }
 
-resource "cloudflare_dns_record" "extraconlarp_org_convention_subdomain_aaaa" {
-  for_each = local.extraconlarp_org_intercode_subdomains
-
+# The zone stays "flexible"; this overrides that for the hosts served from AWS.
+resource "cloudflare_ruleset" "extraconlarp_org_config" {
   zone_id = cloudflare_zone.extraconlarp_org.id
-  name    = "${each.value}.extraconlarp.org"
-  type    = "AAAA"
-  content = "2a09:8280:1::4e:bee4"
-  ttl     = 1
+  name    = "default"
+  kind    = "zone"
+  phase   = "http_config_settings"
+
+  rules = [{
+    description       = "Full (strict) TLS to the AWS load balancer"
+    expression        = "http.host in {${join(" ", [for subdomain in sort(local.extraconlarp_org_intercode_subdomains) : "\"${subdomain}.extraconlarp.org\""])}}"
+    action            = "set_config"
+    action_parameters = { ssl = "strict" }
+    enabled           = true
+  }]
 }
 
 module "extraconlarp_org_convention_subdomain_forwardemail_receiving_domain" {
