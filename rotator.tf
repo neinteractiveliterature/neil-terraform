@@ -292,3 +292,32 @@ resource "aws_ssm_parameter" "rotator_better_auth_secret" {
     ]
   })
 }
+
+# The rest of Rotator's production secrets, which its deploy reads from SSM (its sst.config.ts). These values come from
+# elsewhere (the database, Twilio and Intercode), so each is set by hand as /neil-terraform/rotator_<name, lowercase> and
+# copied from there. To change one, change that parameter, apply, and deploy Rotator.
+resource "aws_ssm_parameter" "rotator_copied_secret" {
+  for_each = toset([
+    "DATABASE_URL",
+    "OAUTH2_CLIENT_ID",
+    "OAUTH2_CLIENT_SECRET",
+    "TWILIO_AUTH_TOKEN",
+    "TWILIO_SID",
+  ])
+
+  name  = "/rotator/production/${each.key}"
+  type  = "SecureString"
+  value = local.secrets["rotator_${lower(each.key)}"]
+}
+
+data "sentry_key" "rotator" {
+  organization = sentry_organization.neil.slug
+  project      = sentry_project.rotator.slug
+  first        = true
+}
+
+resource "aws_ssm_parameter" "rotator_sentry_dsn" {
+  name  = "/rotator/production/SENTRY_DSN"
+  type  = "SecureString"
+  value = data.sentry_key.rotator.dsn["public"]
+}
