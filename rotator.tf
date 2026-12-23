@@ -22,6 +22,8 @@ module "rotator_sst_github_deployment" {
   }
   oidc_provider_arn         = module.github-oidc.oidc_provider_arn
   writable_cloudflare_zones = [cloudflare_zone.interactiveliterature_org.id]
+  # Rotator sends through the SES API with its functions' roles
+  create_smtp_user = false
 }
 
 resource "sentry_project" "rotator" {
@@ -50,11 +52,6 @@ resource "github_actions_secret" "rotator_sentry_auth_token" {
   repository  = github_repository.rotator.name
   secret_name = "SENTRY_AUTH_TOKEN"
   value       = var.sentry_auth_token
-}
-
-output "rotator_smtp_url" {
-  sensitive = true
-  value     = module.rotator_sst_github_deployment.smtp_url
 }
 
 # The sst_github_deployment module's policy has no SQS, SNS, CloudWatch or IAM role actions, and its Lambda statement
