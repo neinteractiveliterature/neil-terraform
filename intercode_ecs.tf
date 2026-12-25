@@ -80,8 +80,8 @@ locals {
   }
 }
 
-# Every parameter under the app's path becomes an environment variable of the same name. A parameter added later reaches
-# the app at the next apply.
+# Every parameter under the app's path becomes an environment variable of the same name, except the ones left out below.
+# A parameter added later reaches the app at the next apply.
 data "aws_ssm_parameters_by_path" "intercode" {
   path = "/intercode_production"
 }
@@ -89,6 +89,12 @@ data "aws_ssm_parameters_by_path" "intercode" {
 resource "aws_cloudwatch_log_group" "intercode_ecs" {
   name              = "/ecs/intercode_production"
   retention_in_days = 30
+}
+
+locals {
+  # Only the Fly app used these. They are left out of the tasks before being deleted, since a task can't start while its
+  # definition names a parameter that doesn't exist.
+  intercode_ecs_omitted_parameters = ["FLY_API_TOKEN", "FLY_METRICS_TOKEN", "FLY_ORG_SLUG"]
 }
 
 # ---------------------------------------------------------------------------
@@ -305,6 +311,7 @@ resource "aws_ecs_task_definition" "intercode" {
     secrets = [
       for index, name in data.aws_ssm_parameters_by_path.intercode.names :
       { name = basename(name), valueFrom = data.aws_ssm_parameters_by_path.intercode.arns[index] }
+      if !contains(local.intercode_ecs_omitted_parameters, basename(name))
     ]
     logConfiguration = {
       logDriver = "awslogs"

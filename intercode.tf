@@ -190,18 +190,6 @@ module "intercode_sentry" {
   profiles_sample_rate = "1.0"
 }
 
-resource "null_resource" "intercode_fly_redeploy" {
-  triggers = {
-    aws_resources_version = module.intercode_aws_resources.ssm_parameters_version
-    sentry_version        = module.intercode_sentry.ssm_parameters_version
-    forwardemail_version  = module.forwardemail_receiving.ssm_parameters_version
-  }
-
-  provisioner "local-exec" {
-    command = "flyctl deploy --app intercode --remote-only"
-  }
-}
-
 # aws_iam_group_policy.intercode2_production: replaced by two separate module policies
 # (intercode_aws_resources base policy + ses_email_receiving inbox policy)
 
