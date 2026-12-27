@@ -1,105 +1,39 @@
-# Intercode's production deployment, on the shared ECS cluster (ecs-cluster.tf). The Fly app still serves web requests for
-# the hosts that haven't moved yet, against the same database. Nothing here changes where any hostname points.
+# Intercode's production deployment, on the shared ECS cluster (ecs-cluster.tf). The services themselves come from
+# modules/intercode_ecs, which staging (intercode_staging.tf) uses too.
 
-locals {
-  intercode_ecs_image = "ghcr.io/neinteractiveliterature/intercode:latest"
+module "intercode_ecs_production" {
+  source = "./modules/intercode_ecs"
+
+  name            = "intercode_production"
+  iam_name_prefix = "intercode-ecs"
+  cluster_id      = aws_ecs_cluster.neil_production.id
+  # Read from the association, so that the services are created after it
+  cluster_name           = aws_ecs_cluster_capacity_providers.neil_production.cluster_name
+  capacity_provider_name = aws_ecs_capacity_provider.ec2.name
+  # Read from the listener, so that the web service is created after the target group is attached to the load balancer
+  target_group_arn    = aws_lb_listener.https.default_action[0].target_group_arn
+  alarm_sns_topic_arn = module.intercode_aws_resources.alarm_sns_topic_arn
+  ssm_path            = "/intercode_production"
+
+  # Only the Fly app used these. They are left out of the tasks before being deleted, since a task can't start while its
+  # definition names a parameter that doesn't exist.
+  omitted_parameters = ["FLY_API_TOKEN", "FLY_METRICS_TOKEN", "FLY_ORG_SLUG"]
 
   # Lets the app's autoscaler set how many tasks each service runs
-  intercode_ecs_autoscaling = true
+  autoscaling = true
 
   # Task counts the services are created with. Changing these doesn't affect existing services, since the autoscaler
   # owns their counts; use "aws ecs update-service --desired-count" instead.
-  intercode_ecs_web_count = 2
+  web_count    = 2
+  worker_count = 1
 
-  # These run all of production's background jobs; Fly has no workers
-  intercode_ecs_worker_count = 1
-
-  # What fly.toml's [env] sets, less what's in SSM (AWS_REGION), since ECS rejects a name given both ways. ECS injects
-  # the SSM parameters itself, so CHAMBER_SERVICE is deliberately absent and bin/entrypoint.sh skips chamber.
-  intercode_ecs_environment = {
-    JSON_LOGGING             = "1"
-    MALLOC_ARENA_MAX         = "2"
-    RACK_ENV                 = "production"
-    RAILS_ENV                = "production"
-    RAILS_LOG_TO_STDOUT      = "enabled"
-    RAILS_MAX_THREADS        = "3"
-    RAILS_SERVE_STATIC_FILES = "enabled"
-    RUBY_YJIT_ENABLE         = "1"
-    WEB_CONCURRENCY          = "0"
-
-    # Which GraphQL execution engine to use (app/services/graphql_execution.rb). These are Fly secrets there.
-    GRAPHQL_EXECUTION_COMPARE_RATE   = "0.05"
-    GRAPHQL_EXECUTION_NEXT           = "1"
-    GRAPHQL_EXECUTION_NEXT_MUTATIONS = "1"
-  }
-
-  # What the app's ECS hosting adapter needs. Without these it leaves the services alone.
-  intercode_ecs_autoscaling_environment = local.intercode_ecs_autoscaling ? {
-    ECS_CLUSTER        = aws_ecs_cluster.neil_production.name
-    ECS_WEB_SERVICE    = "intercode_production_web"
-    ECS_WORKER_SERVICE = "intercode_production_shoryuken"
-  } : {}
-
-  # Memory in MB. The alarm fires at 90% of the hard limit.
-  #
-  # CPU is a reservation out of an instance's 2048 units, not a limit. Without one, tasks are placed by memory alone and
-  # four web tasks share one instance's two cores. At 640, an instance holds three web tasks and a worker, which is what a
-  # deploy needs, and a fourth web task brings up another instance.
-  intercode_ecs_processes = {
-    web = {
-      command            = ["bundle", "exec", "bin/rails", "server", "-p", "3000", "-b", "0.0.0.0"]
-      cpu                = 640
-      memory             = 1280
-      memory_reservation = 900
-      port_mappings      = [{ containerPort = 3000, hostPort = 0, protocol = "tcp" }]
-      # The load balancer checks the same path. This one also shows each task's health in ECS.
-      health_check = {
-        command     = ["CMD-SHELL", "curl -fsS -o /dev/null http://localhost:3000/healthz || exit 1"]
-        interval    = 30
-        timeout     = 5
-        retries     = 3
-        startPeriod = 120
-      }
-    }
-    shoryuken = {
-      command            = ["bundle", "exec", "shoryuken", "--rails", "-C", "config/shoryuken.yml"]
-      cpu                = 128
-      memory             = 768
-      memory_reservation = 700
-      port_mappings      = []
-      # The app touches a file per queue each time it polls that queue (lib/intercode/shoryuken_heartbeat.rb). Unhealthy if
-      # any has stopped updating. A queue whose threads are all busy isn't polled, hence the generous 15 minutes.
-      health_check = {
-        command     = ["CMD-SHELL", "test -n \"$(find /tmp/shoryuken-heartbeat -type f)\" && test -z \"$(find /tmp/shoryuken-heartbeat -type f -mmin +15)\" || exit 1"]
-        interval    = 30
-        timeout     = 5
-        retries     = 3
-        startPeriod = 120
-      }
-    }
+  # Tasks read their SSM parameters when they start, so replace them when a module changes one
+  triggers = {
+    aws_resources_version = module.intercode_aws_resources.ssm_parameters_version
+    sentry_version        = module.intercode_sentry.ssm_parameters_version
+    forwardemail_version  = module.forwardemail_receiving.ssm_parameters_version
   }
 }
-
-# Every parameter under the app's path becomes an environment variable of the same name, except the ones left out below.
-# A parameter added later reaches the app at the next apply.
-data "aws_ssm_parameters_by_path" "intercode" {
-  path = "/intercode_production"
-}
-
-resource "aws_cloudwatch_log_group" "intercode_ecs" {
-  name              = "/ecs/intercode_production"
-  retention_in_days = 30
-}
-
-locals {
-  # Only the Fly app used these. They are left out of the tasks before being deleted, since a task can't start while its
-  # definition names a parameter that doesn't exist.
-  intercode_ecs_omitted_parameters = ["FLY_API_TOKEN", "FLY_METRICS_TOKEN", "FLY_ORG_SLUG"]
-}
-
-# ---------------------------------------------------------------------------
-# IAM
-# ---------------------------------------------------------------------------
 
 locals {
   ecs_tasks_assume_role_policy = jsonencode({
@@ -113,84 +47,8 @@ locals {
   })
 }
 
-# What ECS itself needs to start a task. The image is public on ghcr.io, so there are no registry permissions.
-resource "aws_iam_role" "intercode_ecs_execution" {
-  name               = "intercode-ecs-execution"
-  assume_role_policy = local.ecs_tasks_assume_role_policy
-}
-
-resource "aws_iam_role_policy" "intercode_ecs_execution_logs" {
-  name = "write-logs"
-  role = aws_iam_role.intercode_ecs_execution.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-      Resource = "${aws_cloudwatch_log_group.intercode_ecs.arn}:*"
-    }]
-  })
-}
-
-# The containers need no task role: the app's S3, SQS, SES and RDS access comes from the IAM user whose keys are among
-# its SSM parameters.
-resource "aws_iam_role_policy" "intercode_ecs_execution_ssm" {
-  name = "read-secrets"
-  role = aws_iam_role.intercode_ecs_execution.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = "ssm:GetParameters"
-      Resource = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/intercode_production/*"
-    }]
-  })
-}
-
 data "aws_iam_openid_connect_provider" "github_actions" {
   url = "https://token.actions.githubusercontent.com"
-}
-
-# What the running app may do with this role. Its other AWS access still comes from the access key in SSM.
-resource "aws_iam_role" "intercode_ecs_task" {
-  name               = "intercode-ecs-task"
-  assume_role_policy = local.ecs_tasks_assume_role_policy
-}
-
-resource "aws_iam_role_policy" "intercode_ecs_task_autoscaling" {
-  name = "autoscaling"
-  role = aws_iam_role.intercode_ecs_task.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = ["ecs:DescribeServices", "ecs:UpdateService"]
-      Resource = [for service in aws_ecs_service.intercode : service.id]
-    }]
-  })
-}
-
-# The channels that ECS Exec sends shell sessions over. None of these actions can be limited to particular resources.
-resource "aws_iam_role_policy" "intercode_ecs_task_exec" {
-  name = "exec"
-  role = aws_iam_role.intercode_ecs_task.id
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect = "Allow"
-      Action = [
-        "ssmmessages:CreateControlChannel",
-        "ssmmessages:CreateDataChannel",
-        "ssmmessages:OpenControlChannel",
-        "ssmmessages:OpenDataChannel",
-      ]
-      Resource = "*"
-    }]
-  })
 }
 
 # For the intercode repository's release workflow: run release:perform as a one-off task, then redeploy the services
@@ -223,12 +81,12 @@ resource "aws_iam_role_policy" "intercode_ecs_deploy" {
       {
         Effect   = "Allow"
         Action   = ["ecs:DescribeServices", "ecs:UpdateService"]
-        Resource = [for service in aws_ecs_service.intercode : service.id]
+        Resource = module.intercode_ecs_production.service_ids
       },
       {
         Effect    = "Allow"
         Action    = "ecs:RunTask"
-        Resource  = "${aws_ecs_task_definition.intercode["web"].arn_without_revision}:*"
+        Resource  = "${module.intercode_ecs_production.web_task_definition_arn_without_revision}:*"
         Condition = { ArnEquals = { "ecs:cluster" = aws_ecs_cluster.neil_production.arn } }
       },
       {
@@ -246,7 +104,7 @@ resource "aws_iam_role_policy" "intercode_ecs_deploy" {
       {
         Effect    = "Allow"
         Action    = "iam:PassRole"
-        Resource  = [aws_iam_role.intercode_ecs_execution.arn, aws_iam_role.intercode_ecs_task.arn]
+        Resource  = module.intercode_ecs_production.role_arns
         Condition = { StringEquals = { "iam:PassedToService" = "ecs-tasks.amazonaws.com" } }
       },
     ]
@@ -277,61 +135,8 @@ resource "github_actions_variable" "intercode_ecs_run_release_task" {
 }
 
 # ---------------------------------------------------------------------------
-# Tasks and services
+# Load balancing and alarms
 # ---------------------------------------------------------------------------
-
-resource "aws_ecs_task_definition" "intercode" {
-  for_each = local.intercode_ecs_processes
-
-  family                   = "intercode_production_${each.key}"
-  requires_compatibilities = ["EC2"]
-  network_mode             = "bridge"
-  execution_role_arn       = aws_iam_role.intercode_ecs_execution.arn
-  task_role_arn            = aws_iam_role.intercode_ecs_task.arn
-
-  runtime_platform {
-    cpu_architecture        = "ARM64"
-    operating_system_family = "LINUX"
-  }
-
-  container_definitions = jsonencode([{
-    name              = each.key
-    image             = local.intercode_ecs_image
-    command           = each.value.command
-    essential         = true
-    cpu               = each.value.cpu
-    memory            = each.value.memory
-    memoryReservation = each.value.memory_reservation
-    portMappings      = each.value.port_mappings
-    healthCheck       = each.value.health_check
-    environment = [
-      for name, value in merge(local.intercode_ecs_environment, local.intercode_ecs_autoscaling_environment) :
-      { name = name, value = value }
-    ]
-    secrets = [
-      for index, name in data.aws_ssm_parameters_by_path.intercode.names :
-      { name = basename(name), valueFrom = data.aws_ssm_parameters_by_path.intercode.arns[index] }
-      if !contains(local.intercode_ecs_omitted_parameters, basename(name))
-    ]
-    logConfiguration = {
-      logDriver = "awslogs"
-      options = {
-        awslogs-group         = aws_cloudwatch_log_group.intercode_ecs.name
-        awslogs-region        = data.aws_region.current.region
-        awslogs-stream-prefix = "intercode"
-        mode                  = "non-blocking"
-        max-buffer-size       = "4m"
-      }
-    }
-  }])
-}
-
-# The latest revision, which is often one the release workflow registered
-data "aws_ecs_task_definition" "intercode" {
-  for_each = local.intercode_ecs_processes
-
-  task_definition = aws_ecs_task_definition.intercode[each.key].family
-}
 
 resource "aws_lb_target_group" "intercode" {
   name                 = "intercode-production"
@@ -346,99 +151,6 @@ resource "aws_lb_target_group" "intercode" {
   health_check {
     path    = "/healthz"
     matcher = "200"
-  }
-}
-
-resource "aws_ecs_service" "intercode" {
-  for_each = local.intercode_ecs_processes
-
-  name    = "intercode_production_${each.key}"
-  cluster = aws_ecs_cluster.neil_production.id
-  # Whichever is newer of our revision and the latest release's, so that applying doesn't roll a release back
-  task_definition = "${aws_ecs_task_definition.intercode[each.key].family}:${max(
-    aws_ecs_task_definition.intercode[each.key].revision,
-    data.aws_ecs_task_definition.intercode[each.key].revision,
-  )}"
-  desired_count = each.key == "web" ? local.intercode_ecs_web_count : local.intercode_ecs_worker_count
-
-  # A deploy can fit one extra web task on the instance, but not an extra web task and an extra worker
-  deployment_minimum_healthy_percent = each.key == "web" ? 100 : 0
-  deployment_maximum_percent         = each.key == "web" ? 150 : 100
-
-  health_check_grace_period_seconds = each.key == "web" ? 120 : null
-  # Lets "aws ecs execute-command" open a shell in a running task. Tasks started before this was turned on need replacing.
-  enable_execute_command = true
-
-  # Tasks read their SSM parameters when they start, so replace them when a module changes one
-  force_new_deployment = true
-  triggers = {
-    aws_resources_version = module.intercode_aws_resources.ssm_parameters_version
-    sentry_version        = module.intercode_sentry.ssm_parameters_version
-    forwardemail_version  = module.forwardemail_receiving.ssm_parameters_version
-  }
-
-  capacity_provider_strategy {
-    capacity_provider = aws_ecs_capacity_provider.ec2.name
-    weight            = 1
-  }
-
-  # Pack tasks onto as few instances as possible, so that extra ones empty out and can be removed after scaling down.
-  # Spreading them would leave the remaining web tasks on separate instances.
-  ordered_placement_strategy {
-    type  = "binpack"
-    field = "memory"
-  }
-
-  lifecycle {
-    ignore_changes = [desired_count]
-  }
-
-  deployment_circuit_breaker {
-    enable   = true
-    rollback = true
-  }
-
-  dynamic "load_balancer" {
-    for_each = each.key == "web" ? [aws_lb_target_group.intercode.arn] : []
-
-    content {
-      target_group_arn = load_balancer.value
-      container_name   = "web"
-      container_port   = 3000
-    }
-  }
-
-  depends_on = [
-    aws_ecs_cluster_capacity_providers.neil_production,
-    aws_iam_role_policy.intercode_ecs_execution_logs,
-    aws_iam_role_policy.intercode_ecs_execution_ssm,
-    aws_lb_listener.https,
-  ]
-}
-
-# ---------------------------------------------------------------------------
-# Alarms
-# ---------------------------------------------------------------------------
-
-# Service memory utilization is measured against the reservation, not the hard limit, so 90% of the hard limit is more
-# than 90% here. Maximum is the busiest single task.
-resource "aws_cloudwatch_metric_alarm" "intercode_ecs_memory" {
-  for_each = local.intercode_ecs_processes
-
-  alarm_name          = "intercode_production ${each.key} memory near limit"
-  alarm_description   = "A ${each.key} task is above 90% of its ${each.value.memory} MB hard limit."
-  namespace           = "AWS/ECS"
-  metric_name         = "MemoryUtilization"
-  statistic           = "Maximum"
-  period              = 300
-  evaluation_periods  = 3
-  comparison_operator = "GreaterThanThreshold"
-  threshold           = 90 * each.value.memory / each.value.memory_reservation
-  alarm_actions       = [module.intercode_aws_resources.alarm_sns_topic_arn]
-
-  dimensions = {
-    ClusterName = aws_ecs_cluster.neil_production.name
-    ServiceName = aws_ecs_service.intercode[each.key].name
   }
 }
 
@@ -718,4 +430,55 @@ resource "aws_lb_listener_certificate" "intercode" {
 
   listener_arn    = aws_lb_listener.https.arn
   certificate_arn = each.value
+}
+
+# These moved into modules/intercode_ecs
+moved {
+  from = aws_cloudwatch_log_group.intercode_ecs
+  to   = module.intercode_ecs_production.aws_cloudwatch_log_group.intercode_ecs
+}
+
+moved {
+  from = aws_iam_role.intercode_ecs_execution
+  to   = module.intercode_ecs_production.aws_iam_role.intercode_ecs_execution
+}
+
+moved {
+  from = aws_iam_role_policy.intercode_ecs_execution_logs
+  to   = module.intercode_ecs_production.aws_iam_role_policy.intercode_ecs_execution_logs
+}
+
+moved {
+  from = aws_iam_role_policy.intercode_ecs_execution_ssm
+  to   = module.intercode_ecs_production.aws_iam_role_policy.intercode_ecs_execution_ssm
+}
+
+moved {
+  from = aws_iam_role.intercode_ecs_task
+  to   = module.intercode_ecs_production.aws_iam_role.intercode_ecs_task
+}
+
+moved {
+  from = aws_iam_role_policy.intercode_ecs_task_autoscaling
+  to   = module.intercode_ecs_production.aws_iam_role_policy.intercode_ecs_task_autoscaling
+}
+
+moved {
+  from = aws_iam_role_policy.intercode_ecs_task_exec
+  to   = module.intercode_ecs_production.aws_iam_role_policy.intercode_ecs_task_exec
+}
+
+moved {
+  from = aws_ecs_task_definition.intercode
+  to   = module.intercode_ecs_production.aws_ecs_task_definition.intercode
+}
+
+moved {
+  from = aws_ecs_service.intercode
+  to   = module.intercode_ecs_production.aws_ecs_service.intercode
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.intercode_ecs_memory
+  to   = module.intercode_ecs_production.aws_cloudwatch_metric_alarm.intercode_ecs_memory
 }
