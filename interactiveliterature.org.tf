@@ -262,23 +262,6 @@ resource "cloudflare_dns_record" "interactiveliterature_org_wildcard_cname" {
   ttl     = 1
 }
 
-resource "cloudflare_dns_record" "interactiveliterature_org_vector" {
-  zone_id = cloudflare_zone.interactiveliterature_org.id
-  name    = "vector.interactiveliterature.org"
-  type    = "CNAME"
-  content = "neil-vector.fly.dev"
-  ttl     = 1
-}
-
-
-resource "cloudflare_dns_record" "interactiveliterature_org_vector_acme_challenge" {
-  zone_id = cloudflare_zone.interactiveliterature_org.id
-  name    = "_acme-challenge.vector.interactiveliterature.org"
-  type    = "CNAME"
-  content = "vector.interactiveliterature.org.yzrggx.flydns.net"
-  ttl     = 1
-}
-
 resource "github_repository" "www_interactiveliterature_org" {
   name         = "www.interactiveliterature.org"
   description  = "The web site for NEIL"
