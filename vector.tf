@@ -1,3 +1,4 @@
+# Logs that Vector shipped from Fly apps. Kept until they age out under the retention period.
 resource "aws_cloudwatch_log_group" "fly_apps" {
   name = "fly_apps"
 
@@ -6,46 +7,4 @@ resource "aws_cloudwatch_log_group" "fly_apps" {
   }
 
   retention_in_days = 30
-}
-
-resource "aws_iam_group" "vector" {
-  name = "vector"
-}
-
-resource "aws_iam_group_policy" "vector" {
-  name  = "vector"
-  group = aws_iam_group.vector.name
-
-  policy = <<-EOF
-{
-  "Version": "2012-10-17",
-  "Statement": [
-    {
-      "Sid": "CloudwatchLogsAccess",
-      "Effect": "Allow",
-      "Action": [
-        "logs:DescribeLogGroups",
-        "logs:CreateLogStream",
-        "logs:DescribeLogStreams",
-        "logs:GetLogEvents",
-        "logs:PutLogEvents"
-      ],
-      "Resource": "*"
-    }
-  ]
-}
-  EOF
-}
-
-resource "aws_iam_user" "vector" {
-  name = "vector"
-}
-
-resource "aws_iam_user_group_membership" "vector" {
-  user   = aws_iam_user.vector.name
-  groups = [aws_iam_group.vector.name]
-}
-
-resource "aws_iam_access_key" "vector" {
-  user = aws_iam_user.vector.name
 }
