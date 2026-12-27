@@ -1,7 +1,17 @@
 name: Plan
 
 on:
-  pull_request: {}
+  pull_request:
+    # ready_for_review, because drafts are skipped below
+    types: [opened, synchronize, reopened, ready_for_review]
+    # Only what can change a plan, so that other pull requests don't ask for approval. Add any new directory or file
+    # type that the configuration reads.
+    paths:
+      - "**.tf"
+      - .terraform.lock.hcl
+      - lambda/**
+      - scripts/plan-*
+      - .github/workflows/plan.yaml
 
 permissions: {}
 
@@ -11,10 +21,12 @@ concurrency:
 
 jobs:
   plan:
-    # Pull requests from forks can't assume the role, so don't ask anyone to approve them
-    if: github.event.pull_request.head.repo.full_name == github.repository
+    # Pull requests from forks can't assume the role, so don't ask anyone to approve them. Drafts wait until they're
+    # marked ready, so that work in progress doesn't ask on every push.
+    if: github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     # Waits for a reviewer. Read the diff first: everything it runs gets the plan role and the tokens below.
+    # scripts/approve-plan.sh shows the diff and approves from a terminal.
     environment: plan
     # One plan at a time across all pull requests: each reads enough from Cloudflare that several at once hit its rate limit
     concurrency:
