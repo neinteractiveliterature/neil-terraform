@@ -40,7 +40,7 @@ resource "postgresql_database" "staging" {
 
 resource "postgresql_grant" "connect" {
   for_each = {
-    (local.name) = ["CONNECT", "TEMPORARY"]
+    (local.name) = ["CONNECT", "CREATE", "TEMPORARY"]
     neiladmin    = ["CONNECT"]
   }
 
