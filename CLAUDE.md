@@ -23,6 +23,8 @@ This is infra-as-code, not an application — there is no build/test suite. The 
   a change done.
 - `.github/workflows/plan.yaml` runs `tofu plan` on pull requests once a reviewer approves the `plan` environment, and
   posts only resource addresses, actions and changed attribute names, because logs here are public (`ci_plan.tf`).
+  It skips drafts and pull requests that touch nothing in its `paths` list. `scripts/approve-plan.sh [PR]` is how a
+  human reviews the diff and approves; agents don't run it.
 - No CI step ever applies — applies are run locally by a human.
 
 ## Secrets
