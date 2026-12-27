@@ -81,6 +81,8 @@ module "aws_resources" {
   database_url             = terraform_data.database_url.output
   default_currency         = "USD"
   assets_host              = "assets.neilhosting.net"
+  # The app needs one to link to uploads. Staging has no CDN for them, so it serves them itself.
+  uploads_host             = "https://www.staging.neilhosting.net"
   cloudwatch_log_group     = local.name
   intercode_host           = "www.staging.neilhosting.net"
 
