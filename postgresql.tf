@@ -55,6 +55,18 @@ locals {
   }
 }
 
+provider "postgresql" {
+  host                = aws_db_instance.neil_production.address
+  port                = aws_db_instance.neil_production.port
+  username            = "neiladmin"
+  sslmode             = "require"
+  superuser           = false
+  aws_rds_iam_auth    = true
+  aws_rds_iam_profile = var.aws_profile
+  aws_rds_iam_region  = "us-east-1"
+}
+
+
 import {
   for_each = local.production_databases
   to       = postgresql_database.production[each.key]
