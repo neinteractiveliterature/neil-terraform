@@ -180,6 +180,12 @@ resource "terraform_data" "ssm_path" {
   depends_on = [module.aws_resources, module.sentry]
 }
 
+locals {
+  # Read through the listener when there is one, so that the web service is only created once the target group has a load
+  # balancer
+  web_target_group_arn = var.load_balancer_enabled ? aws_lb_listener.https[0].default_action[0].target_group_arn : aws_lb_target_group.staging.arn
+}
+
 module "ecs" {
   source = "../intercode_ecs"
 
@@ -188,7 +194,7 @@ module "ecs" {
   cluster_id             = aws_ecs_cluster.staging.id
   cluster_name           = aws_ecs_cluster_capacity_providers.staging.cluster_name
   capacity_provider_name = aws_ecs_capacity_provider.staging.name
-  target_group_arn       = aws_lb_listener.https.default_action[0].target_group_arn
+  target_group_arn       = local.web_target_group_arn
   alarm_sns_topic_arn    = module.aws_resources.alarm_sns_topic_arn
   ssm_path               = terraform_data.ssm_path.output
   autoscaling            = true
@@ -209,5 +215,5 @@ module "ecs" {
 }
 
 output "alb_dns_name" {
-  value = aws_lb.staging.dns_name
+  value = one(aws_lb.staging[*].dns_name)
 }

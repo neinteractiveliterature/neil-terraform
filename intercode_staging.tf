@@ -3,11 +3,15 @@
 locals {
   # Set to false between rehearsals to remove all of it, including the staging database
   intercode_staging_enabled = true
+  # The load balancer bills by the hour even with nothing behind it. Set to true and apply before scaling staging up.
+  intercode_staging_load_balancer_enabled = false
 }
 
 module "intercode_staging" {
   source = "./modules/intercode_staging"
   count  = local.intercode_staging_enabled ? 1 : 0
+
+  load_balancer_enabled = local.intercode_staging_load_balancer_enabled
 
   intercode_ref            = local.intercode_ref
   alarm_email_destinations = local.intercode_production_alarm_email_destinations

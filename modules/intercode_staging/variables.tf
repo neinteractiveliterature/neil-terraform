@@ -53,3 +53,8 @@ variable "sentry_release_token" {
   type      = string
   sensitive = true
 }
+
+variable "load_balancer_enabled" {
+  description = "Whether staging has its load balancer and the names that point at it. Nothing can reach staging without them."
+  type        = bool
+}
