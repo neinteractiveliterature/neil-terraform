@@ -15,11 +15,6 @@ module "intercode_ecs_production" {
   alarm_sns_topic_arn = module.intercode_aws_resources.alarm_sns_topic_arn
   ssm_path            = "/intercode_production"
 
-  # Only the Fly app used these, and their parameters are being deleted. This can go once that has been applied; removing
-  # both at once would build task definitions from the parameters as they were before, and a task can't start while its
-  # definition names a parameter that doesn't exist.
-  omitted_parameters = ["FLY_API_TOKEN", "FLY_METRICS_TOKEN", "FLY_ORG_SLUG"]
-
   # Lets the app's autoscaler set how many tasks each service runs
   autoscaling = true
 
