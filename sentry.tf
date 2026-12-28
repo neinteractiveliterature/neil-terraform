@@ -1,3 +1,9 @@
+variable "sentry_auth_token" {
+  type      = string
+  sensitive = true
+  default   = null
+}
+
 provider "sentry" {
   token = var.sentry_auth_token
 }

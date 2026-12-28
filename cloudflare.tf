@@ -1,3 +1,14 @@
+variable "cloudflare_email" {
+  type    = string
+  default = null
+}
+
+variable "cloudflare_api_key" {
+  type      = string
+  sensitive = true
+  default   = null
+}
+
 provider "cloudflare" {
   email   = var.cloudflare_email
   api_key = var.cloudflare_api_key
