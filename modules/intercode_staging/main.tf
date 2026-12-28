@@ -82,9 +82,9 @@ module "aws_resources" {
   default_currency         = "USD"
   assets_host              = "assets.neilhosting.net"
   # The app needs one to link to uploads. Staging has no CDN for them, so it serves them itself.
-  uploads_host             = "https://www.staging.neilhosting.net"
-  cloudwatch_log_group     = local.name
-  intercode_host           = "www.staging.neilhosting.net"
+  uploads_host         = "https://www.staging.neilhosting.net"
+  cloudwatch_log_group = local.name
+  intercode_host       = "www.staging.neilhosting.net"
 
   autoscale = {
     min_instances = 2
@@ -160,8 +160,8 @@ resource "sentry_project" "staging" {
 module "sentry" {
   source = "https://github.com/neinteractiveliterature/intercode/archive/${var.intercode_ref}.tar.gz//intercode-${var.intercode_ref}/terraform/modules/sentry"
 
-  ssm_name             = local.name
-  organization         = var.sentry_organization
+  ssm_name     = local.name
+  organization = var.sentry_organization
   # The id is the slug, but unknown until the project exists, which puts off reading its keys until then
   project              = sentry_project.staging.id
   release_token        = var.sentry_release_token

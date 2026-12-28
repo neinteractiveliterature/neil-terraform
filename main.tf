@@ -45,22 +45,22 @@ terraform {
 module "listmonk_production" {
   source = "./modules/listmonk"
 
-  name                       = "listmonk-production"
-  listmonk_image             = "listmonk/listmonk:v6.1.0"
-  s3_bucket_name             = "neil-listmonk-production"
-  ssm_parameter_prefix       = "/listmonk_production/"
-  ecs_cluster_id             = aws_ecs_cluster.neil_production.id
+  name                 = "listmonk-production"
+  listmonk_image       = "listmonk/listmonk:v6.1.0"
+  s3_bucket_name       = "neil-listmonk-production"
+  ssm_parameter_prefix = "/listmonk_production/"
+  ecs_cluster_id       = aws_ecs_cluster.neil_production.id
   # somewhat convoluted way of forcing a dependency on the provider association
   ecs_capacity_provider_name = one([
     for p in aws_ecs_cluster_capacity_providers.neil_production.capacity_providers :
     p if p == aws_ecs_capacity_provider.ec2.name
   ])
-  vpc_id                     = aws_vpc.main.id
-  https_listener_arn         = aws_lb_listener.https.arn
-  db_host                    = aws_db_instance.neil_production.address
-  db_port                    = aws_db_instance.neil_production.port
-  db_name                    = "listmonk_production"
-  db_user                    = "listmonk_production"
+  vpc_id             = aws_vpc.main.id
+  https_listener_arn = aws_lb_listener.https.arn
+  db_host            = aws_db_instance.neil_production.address
+  db_port            = aws_db_instance.neil_production.port
+  db_name            = "listmonk_production"
+  db_user            = "listmonk_production"
 
   depends_on = [
     aws_ecs_cluster_capacity_providers.neil_production

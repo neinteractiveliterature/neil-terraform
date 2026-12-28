@@ -250,7 +250,7 @@ resource "aws_ecs_service" "intercode" {
 
   # Tasks read their SSM parameters when they start, so replace them when a module changes one
   force_new_deployment = true
-  triggers               = var.triggers
+  triggers             = var.triggers
 
   capacity_provider_strategy {
     capacity_provider = var.capacity_provider_name

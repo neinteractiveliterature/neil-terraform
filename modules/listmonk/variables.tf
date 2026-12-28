@@ -4,10 +4,10 @@ variable "name" {
 }
 
 variable "ssm_parameter_prefix" {
-  type = string
+  type        = string
   description = "Prefix for SSM parameters.  Defaults to \"/[var.name]/\" if not set."
-  nullable = true
-  default = null
+  nullable    = true
+  default     = null
 }
 
 variable "s3_bucket_name" {
