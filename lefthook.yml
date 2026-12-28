@@ -1,4 +1,7 @@
 pre-commit:
+  parallel: true
   jobs:
     - run: tofu validate
-    - run: tofu fmt -recursive
+    - glob: "*.tf"
+      run: tofu fmt {staged_files}
+      stage_fixed: true
