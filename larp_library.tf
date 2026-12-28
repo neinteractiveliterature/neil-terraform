@@ -241,8 +241,7 @@ data "sentry_all_keys" "larp_library" {
 # larp_library has no chamber/SSM setup (unlike intercode) — it reads plain
 # Fly env vars. SENTRY_DSN/SENTRY_ORGANIZATION_ID/SENTRY_PROJECT_SLUGS are
 # not secret and belong in fly.toml [env]. SENTRY_RELEASE_TOKEN is secret and
-# is not managed here (no fly provider — see fly_oidc.tf for why automating
-# flyctl secrets is avoided); set it by hand after apply:
+# is not managed here (no fly provider); set it by hand after apply:
 #   flyctl secrets set --app larp-library \
 #     SENTRY_RELEASE_TOKEN=$(tofu output -raw larp_library_sentry_release_token)
 

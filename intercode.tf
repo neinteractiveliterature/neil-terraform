@@ -118,7 +118,6 @@ module "intercode_aws_resources" {
   s3_bucket_name           = "intercode2-production"
   alarm_email_destinations = local.intercode_production_alarm_email_destinations
   database_url             = terraform_data.intercode_production_database_url.output
-  fly_api_token            = local.secrets["intercode_fly_api_token"]
   default_currency         = "USD"
   ses_configuration_set    = module.intercode_ses_email_receiving.configuration_set_name
 
@@ -147,14 +146,6 @@ module "intercode_aws_resources" {
   autoscale = {
     min_instances = 2
     max_instances = 10
-  }
-
-  # Read-only Fly org token (`fly tokens create readonly <org>`), seeded out of band at
-  # /neil-terraform/intercode_fly_metrics_token. Lets the autoscaler watch the web machines' CPU burst balance.
-  # Unused since the Fly workers, which ran the Fly autoscaler, were stopped. It goes when the Fly app does.
-  fly_metrics = {
-    token    = local.secrets["intercode_fly_metrics_token"]
-    org_slug = local.fly_org_slug
   }
 }
 
@@ -272,12 +263,6 @@ resource "github_repository_pages" "intercode" {
 
 resource "github_repository_vulnerability_alerts" "intercode" {
   repository = github_repository.intercode.name
-}
-
-resource "github_actions_secret" "intercode_fly_api_token" {
-  repository  = github_repository.intercode.id
-  secret_name = "FLY_API_TOKEN"
-  value       = local.secrets["intercode_fly_api_token"]
 }
 
 resource "sentry_project" "intercode" {

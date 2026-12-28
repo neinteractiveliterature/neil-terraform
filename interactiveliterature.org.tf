@@ -131,14 +131,6 @@ module "interactiveliterature_org_forwardemail_receiving_domain" {
   verification_code = module.forwardemail_receiving.verification_records_by_domain["interactiveliterature.org"]
 }
 
-resource "cloudflare_dns_record" "interactiveliterature_org_acme_challenge_cname" {
-  zone_id = cloudflare_zone.interactiveliterature_org.id
-  name    = "_acme-challenge.interactiveliterature.org"
-  type    = "CNAME"
-  content = "interactiveliterature.org.j2o5oe.flydns.net"
-  ttl     = 1
-}
-
 # Served from the AWS load balancer through Cloudflare's proxy. A proxied CNAME can sit beside the MX records, since
 # resolvers only ever see Cloudflare's addresses.
 resource "cloudflare_dns_record" "interactiveliterature_org_convention_subdomain_aws" {

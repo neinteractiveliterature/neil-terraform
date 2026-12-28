@@ -50,14 +50,6 @@ module "extraconlarp_org_apex_redirect" {
   alternative_names             = ["www.extraconlarp.org"]
 }
 
-resource "cloudflare_dns_record" "extraconlarp_org_acme_challenge_cname" {
-  zone_id = cloudflare_zone.extraconlarp_org.id
-  name    = "_acme-challenge.extraconlarp.org"
-  type    = "CNAME"
-  content = "extraconlarp.org.j2o5oe.flydns.net"
-  ttl     = 1
-}
-
 # Served from the AWS load balancer through Cloudflare's proxy. A proxied CNAME can sit beside the MX records, since
 # resolvers only ever see Cloudflare's addresses.
 resource "cloudflare_dns_record" "extraconlarp_org_convention_subdomain_aws" {
