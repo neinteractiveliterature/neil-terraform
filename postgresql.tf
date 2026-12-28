@@ -9,7 +9,6 @@ locals {
     "intercon_feedback_production",
     "intercon_furniture_production",
     "larp_library_production",
-    "listmonk_production",
     "rotator_production",
     "tapestries_furniture_production",
     "www_interactiveliterature_org_production",

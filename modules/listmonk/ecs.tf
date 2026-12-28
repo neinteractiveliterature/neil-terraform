@@ -1,17 +1,13 @@
-# Listmonk on the shared ECS cluster (ecs-cluster.tf). Its bucket and IAM user are in listmonk.tf.
-
 locals {
-  # Moves Listmonk between Fly and ECS: the ECS service runs only while this is true, and listmonk.interactiveliterature.org
-  # points at whichever it is. Two copies against one database could each send the same campaign, so change this only
-  # while none is scheduled or sending, and stop the Fly machine once the ECS task is serving.
-  listmonk_on_ecs = true
-
-  # Upgrading is a matter of changing this and applying. The new task upgrades the database before it starts serving.
-  listmonk_image = "listmonk/listmonk:v6.1.0"
-
-  # Created by hand, so that the password stays out of Terraform's state:
-  #   aws ssm put-parameter --name /listmonk_production/db_password --type SecureString --value ...
-  listmonk_db_password_parameter_arn = "arn:aws:ssm:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:parameter/listmonk_production/db_password"
+  ecs_tasks_assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "ecs-tasks.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+      Condition = { StringEquals = { "aws:SourceAccount" = data.aws_caller_identity.current.account_id } }
+    }]
+  })
 }
 
 resource "aws_cloudwatch_log_group" "listmonk_ecs" {
@@ -41,7 +37,7 @@ resource "aws_iam_role_policy" "listmonk_ecs_execution" {
       {
         Effect   = "Allow"
         Action   = "ssm:GetParameters"
-        Resource = local.listmonk_db_password_parameter_arn
+        Resource = aws_ssm_parameter.listmonk_db_password.arn
       },
     ]
   })
@@ -60,7 +56,7 @@ resource "aws_ecs_task_definition" "listmonk" {
 
   container_definitions = jsonencode([{
     name  = "listmonk"
-    image = local.listmonk_image
+    image = var.listmonk_image
     # The upgrade does nothing when the database is already current. It's Fly's release_command there.
     command   = ["sh", "-c", "./listmonk --upgrade --yes && exec ./listmonk"]
     essential = true
@@ -71,14 +67,14 @@ resource "aws_ecs_task_definition" "listmonk" {
     environment = [
       for name, value in {
         LISTMONK_app__address = "0.0.0.0:8080"
-        LISTMONK_db__host     = aws_db_instance.neil_production.address
-        LISTMONK_db__port     = tostring(aws_db_instance.neil_production.port)
+        LISTMONK_db__host     = var.db_host
+        LISTMONK_db__port     = tostring(var.db_port)
         LISTMONK_db__user     = "listmonk_production"
         LISTMONK_db__database = "listmonk_production"
         LISTMONK_db__ssl_mode = "require"
       } : { name = name, value = value }
     ]
-    secrets = [{ name = "LISTMONK_db__password", valueFrom = local.listmonk_db_password_parameter_arn }]
+    secrets = [{ name = "LISTMONK_db__password", valueFrom = aws_ssm_parameter.listmonk_db_password.arn }]
     logConfiguration = {
       logDriver = "awslogs"
       options = {
@@ -94,7 +90,7 @@ resource "aws_ecs_task_definition" "listmonk" {
 
 resource "aws_lb_target_group" "listmonk" {
   name                 = "listmonk-production"
-  vpc_id               = aws_vpc.main.id
+  vpc_id               = var.vpc_id
   port                 = 8080
   protocol             = "HTTP"
   target_type          = "instance"
@@ -108,7 +104,7 @@ resource "aws_lb_target_group" "listmonk" {
 
 # Everything else on the listener goes to Intercode. The *.interactiveliterature.org certificate covers this hostname.
 resource "aws_lb_listener_rule" "listmonk" {
-  listener_arn = aws_lb_listener.https.arn
+  listener_arn = var.https_listener_arn
   priority     = 10
 
   condition {
@@ -125,9 +121,9 @@ resource "aws_lb_listener_rule" "listmonk" {
 
 resource "aws_ecs_service" "listmonk" {
   name            = "listmonk_production"
-  cluster         = aws_ecs_cluster.neil_production.id
+  cluster         = var.ecs_cluster_id
   task_definition = aws_ecs_task_definition.listmonk.arn
-  desired_count   = local.listmonk_on_ecs ? 1 : 0
+  desired_count   = 1
 
   # Stops the old task before starting the new one, so there are never two sending campaigns. Deploys take a short outage.
   deployment_minimum_healthy_percent = 0
@@ -137,7 +133,7 @@ resource "aws_ecs_service" "listmonk" {
   enable_execute_command            = false
 
   capacity_provider_strategy {
-    capacity_provider = aws_ecs_capacity_provider.ec2.name
+    capacity_provider = var.ecs_capacity_provider_name
     weight            = 1
   }
 
@@ -158,7 +154,6 @@ resource "aws_ecs_service" "listmonk" {
   }
 
   depends_on = [
-    aws_ecs_cluster_capacity_providers.neil_production,
     aws_iam_role_policy.listmonk_ecs_execution,
     aws_lb_listener_rule.listmonk,
   ]

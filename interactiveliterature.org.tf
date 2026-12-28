@@ -234,7 +234,7 @@ resource "cloudflare_dns_record" "interactiveliterature_org_listmonk_cname" {
   zone_id = cloudflare_zone.interactiveliterature_org.id
   name    = "listmonk.interactiveliterature.org"
   type    = "CNAME"
-  content = local.listmonk_on_ecs ? aws_lb.neil_production.dns_name : "neil-listmonk.fly.dev"
+  content = aws_lb.neil_production.dns_name
   ttl     = 1
 }
 
