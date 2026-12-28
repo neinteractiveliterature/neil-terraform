@@ -112,14 +112,6 @@ resource "cloudflare_dns_record" "neilhosting_net_wildcard_cname" {
   ttl     = 1
 }
 
-resource "cloudflare_dns_record" "neilhosting_net_www_acme_challenge_cname" {
-  zone_id = cloudflare_zone.neilhosting_net.id
-  name    = "_acme-challenge.www.neilhosting.net"
-  type    = "CNAME"
-  content = "www.neilhosting.net.j2o5oe.flydns.net"
-  ttl     = 1
-}
-
 resource "cloudflare_dns_record" "neilhosting_net_hosted_orgs" {
   for_each = local.hosted_org_subdomains
   zone_id  = cloudflare_zone.neilhosting_net.id

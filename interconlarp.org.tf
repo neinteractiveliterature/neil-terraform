@@ -162,14 +162,6 @@ module "interconlarp_org_forwardemail_receiving_domain" {
   verification_code = module.forwardemail_receiving.verification_records_by_domain["interconlarp.org"]
 }
 
-resource "cloudflare_dns_record" "interconlarp_org_acme_challenge_cname" {
-  zone_id = cloudflare_zone.interconlarp_org.id
-  name    = "_acme-challenge.interconlarp.org"
-  type    = "CNAME"
-  content = "interconlarp.org.j2o5oe.flydns.net"
-  ttl     = 1
-}
-
 resource "cloudflare_dns_record" "interconlarp_org_convention_subdomain_aws" {
   for_each = local.interconlarp_org_aws_subdomains
 

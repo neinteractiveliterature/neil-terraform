@@ -1,7 +1,6 @@
 locals {
   occultopus_org_cnames = {
-    "*"               = aws_lb.neil_production.dns_name
-    "_acme-challenge" = "occultopus.org.j2o5oe.flydns.net"
+    "*" = aws_lb.neil_production.dns_name
   }
 }
 

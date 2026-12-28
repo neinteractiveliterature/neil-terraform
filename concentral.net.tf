@@ -1,13 +1,10 @@
 locals {
   concentral_net_cnames = {
-    "*"                    = aws_lb.neil_production.dns_name
-    "*.demo"               = aws_lb.neil_production.dns_name
-    "*.gbls"               = aws_lb.neil_production.dns_name
-    "_acme-challenge"      = "concentral.net.j2o5oe.flydns.net"
-    "_acme-challenge.demo" = "demo.concentral.net.j2o5oe.flydns.net"
-    "_acme-challenge.gbls" = "gbls.concentral.net.j2o5oe.flydns.net"
-    "bridgewater2012"      = "bridgewater2012.concentral.net.s3-website-us-east-1.amazonaws.com."
-    "miskatonic2012"       = "miskatonic2012.concentral.net.s3-website-us-east-1.amazonaws.com."
+    "*"               = aws_lb.neil_production.dns_name
+    "*.demo"          = aws_lb.neil_production.dns_name
+    "*.gbls"          = aws_lb.neil_production.dns_name
+    "bridgewater2012" = "bridgewater2012.concentral.net.s3-website-us-east-1.amazonaws.com."
+    "miskatonic2012"  = "miskatonic2012.concentral.net.s3-website-us-east-1.amazonaws.com."
   }
 
   concentral_net_redirects = {

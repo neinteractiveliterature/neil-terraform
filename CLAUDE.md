@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## What this is
 
 OpenTofu (not HashiCorp Terraform CLI) configuration that manages all infrastructure for New England
-Interactive Literature (NEIL): AWS, Cloudflare DNS/zones, Fly.io app secrets, GitHub repos, Sentry,
+Interactive Literature (NEIL): AWS, Cloudflare DNS/zones, GitHub repos, Sentry,
 Rollbar, and Stripe webhooks. It's a single flat root module — no environments, no workspaces, no
 per-app subdirectories. Every `.tf` file at the root is part of one big plan.
 
@@ -36,13 +36,6 @@ Store under `/neil-terraform/<name>`, read once in `main.tf` via
 via AWS CLI/console) and reference it through `local.secrets`, rather than a new `.tfvars` variable.
 `aws_profile` is the one exception — it authenticates the provider itself, so it stays a plain
 tfvar in `secrets.auto.tfvars`.
-
-Fly.io apps (e.g. `intercode`) don't get static AWS credentials for reading their own SSM secrets at
-runtime; they federate via the Fly OIDC provider (`fly_oidc.tf`) into a scoped IAM role
-(`intercode-chamber`) that only grants `ssm:GetParameter*` under that app's own SSM path. Wiring the
-running app to pick this role up (e.g. `CHAMBER_AWS_ROLE_ARN`) is a deliberate manual, undocumented
-step — see the comment at the bottom of `fly_oidc.tf` for why a `null_resource`/`local-exec` was
-rejected as a way to automate it (can't detect drift, silently desyncs instead of failing loud).
 
 ## Shared modules
 
@@ -101,6 +94,6 @@ than deleting and recreating resources silently.
 - Implement the smallest change that resolves the issue. Do NOT expand IAM policies, replace existing
   auth mechanisms, or refactor adjacent code unless explicitly asked.
 - When an approach requires a `null_resource`/`local-exec`, or otherwise lacks drift detection, stop
-  and ask before proceeding — see the Fly OIDC comment above for a case where this was rejected.
+  and ask before proceeding.
 - For RDS changes, verify the setting actually applied (check `PendingModifiedValues`) rather than
   trusting a successful `apply`.
