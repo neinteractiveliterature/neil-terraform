@@ -1,18 +1,9 @@
 # Protection for this repository's main branch. Applies run from a local checkout, so main is the record of what should be
 # live. Admins can edit or remove rulesets, so these guard against mistakes and limited tokens, not against admins.
 
-resource "github_repository" "neil_terraform" {
-  name             = "neil-terraform"
-  description      = "Infrastructure-as-code setup for NEIL"
-  allow_auto_merge = true
-  has_issues       = true
-  has_projects     = true
-  has_wiki         = true
-}
-
 # No bypass: nobody has a routine reason to rewrite or delete main
 resource "github_repository_ruleset" "main_history" {
-  repository  = github_repository.neil_terraform.name
+  repository  = github_repository.this.name
   name        = "main: keep history"
   target      = "branch"
   enforcement = "active"
@@ -32,7 +23,7 @@ resource "github_repository_ruleset" "main_history" {
 
 # Separate from the above so that admins can still push straight to main
 resource "github_repository_ruleset" "main_review" {
-  repository  = github_repository.neil_terraform.name
+  repository  = github_repository.this.name
   name        = "main: pull request and checks"
   target      = "branch"
   enforcement = "active"
@@ -66,8 +57,8 @@ resource "github_repository_ruleset" "main_review" {
 }
 
 # Workflows that need to write ask for it in their own permissions block
-resource "github_workflow_repository_permissions" "neil_terraform" {
-  repository                       = github_repository.neil_terraform.name
+resource "github_workflow_repository_permissions" "this" {
+  repository                       = github_repository.this.name
   default_workflow_permissions     = "read"
   can_approve_pull_request_reviews = false
 }

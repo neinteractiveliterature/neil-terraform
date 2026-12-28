@@ -8,9 +8,6 @@ terraform {
   }
 }
 
-data "aws_caller_identity" "current" {}
-data "aws_region" "current" {}
-
 # Replaces secrets.auto.tfvars: each secret currently passed in as a plain
 # tfvar lives here instead, as a SecureString under /neil-terraform/<name>.
 # aws_profile itself can't move here — it's what authenticates this very

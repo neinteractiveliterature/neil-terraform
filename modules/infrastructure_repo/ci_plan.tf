@@ -6,11 +6,11 @@
 # with all of that.
 
 data "github_user" "plan_reviewer" {
-  username = "nbudin"
+  username = var.plan_reviewer_username
 }
 
 resource "github_repository_environment" "plan" {
-  repository          = "neil-terraform"
+  repository          = github_repository.this.name
   environment         = "plan"
   can_admins_bypass   = false
   prevent_self_review = false
@@ -27,12 +27,12 @@ resource "aws_iam_role" "ci_plan" {
     Version = "2012-10-17"
     Statement = [{
       Effect    = "Allow"
-      Principal = { Federated = module.github-oidc.oidc_provider_arn }
+      Principal = { Federated = var.oidc_provider_arn }
       Action    = "sts:AssumeRoleWithWebIdentity"
       Condition = {
         StringEquals = {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
-          "token.actions.githubusercontent.com:sub" = "repo:neinteractiveliterature/neil-terraform:environment:${github_repository_environment.plan.environment}"
+          "token.actions.githubusercontent.com:sub" = "repo:${github_repository.this.full_name}:environment:${github_repository_environment.plan.environment}"
         }
       }
     }]
@@ -55,14 +55,14 @@ resource "aws_iam_role_policy" "ci_plan" {
         Sid      = "ConnectToDatabaseForRefresh"
         Effect   = "Allow"
         Action   = "rds-db:connect"
-        Resource = "arn:aws:rds-db:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:dbuser:${aws_db_instance.neil_production.resource_id}/neiladmin"
+        Resource = "arn:aws:rds-db:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:dbuser:${var.db_instance_resource_id}/neiladmin"
       },
       {
         # ReadOnlyAccess would otherwise include every object in every bucket, user uploads among them
         Sid         = "NoObjectReadsOutsideState"
         Effect      = "Deny"
         Action      = ["s3:GetObject", "s3:GetObjectVersion"]
-        NotResource = "${aws_s3_bucket.neil-terraform-state.arn}/*"
+        NotResource = "${var.state_bucket_arn}/*"
       },
     ]
   })

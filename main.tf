@@ -36,11 +36,20 @@ terraform {
   required_version = ">= 1.6"
 }
 
-
 # Personal credentials tied to an individual's own account (unscoped Cloudflare
 # Global API Key, personal Sentry token) stay in secrets.auto.tfvars rather
 # than SSM, so they aren't broadly readable by every AWS admin.
 
+
+module "infrastructure_repo" {
+  source = "./modules/infrastructure_repo"
+
+  name                    = "neil-terraform"
+  state_bucket_arn        = aws_s3_bucket.neil-terraform-state.arn
+  plan_reviewer_username  = "nbudin"
+  oidc_provider_arn       = module.github-oidc.oidc_provider_arn
+  db_instance_resource_id = aws_db_instance.neil_production.resource_id
+}
 
 module "listmonk_production" {
   source = "./modules/listmonk"
