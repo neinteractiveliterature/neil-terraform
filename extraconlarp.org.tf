@@ -45,6 +45,7 @@ module "extraconlarp_org_apex_redirect" {
   source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${local.neil_modules_ref}"
 
   zone_id                       = cloudflare_zone.extraconlarp_org.id
+  domain_name                   = "extraconlarp.org"
   redirect_destination_hostname = "2021.extraconlarp.org"
   redirect_destination_protocol = "https"
   alternative_names             = ["www.extraconlarp.org"]
