@@ -101,6 +101,8 @@ resource "aws_ecs_cluster_capacity_providers" "staging" {
 }
 
 resource "aws_lb" "staging" {
+  count = var.load_balancer_enabled ? 1 : 0
+
   name               = "neil-staging"
   load_balancer_type = "application"
   security_groups    = [var.alb_security_group_id]
@@ -108,7 +110,9 @@ resource "aws_lb" "staging" {
 }
 
 resource "aws_lb_listener" "http" {
-  load_balancer_arn = aws_lb.staging.arn
+  count = var.load_balancer_enabled ? 1 : 0
+
+  load_balancer_arn = aws_lb.staging[0].arn
   port              = 80
   protocol          = "HTTP"
 
@@ -139,7 +143,9 @@ resource "aws_lb_target_group" "staging" {
 }
 
 resource "aws_lb_listener" "https" {
-  load_balancer_arn = aws_lb.staging.arn
+  count = var.load_balancer_enabled ? 1 : 0
+
+  load_balancer_arn = aws_lb.staging[0].arn
   port              = 443
   protocol          = "HTTPS"
   ssl_policy        = "ELBSecurityPolicy-TLS13-1-2-2021-06"
@@ -157,12 +163,12 @@ resource "aws_lb_listener" "https" {
 # ---------------------------------------------------------------------------
 
 resource "cloudflare_dns_record" "staging" {
-  for_each = toset(["staging.neilhosting.net", "*.staging.neilhosting.net"])
+  for_each = toset(var.load_balancer_enabled ? ["staging.neilhosting.net", "*.staging.neilhosting.net"] : [])
 
   zone_id = var.cloudflare_zone_id
   name    = each.value
   type    = "CNAME"
-  content = aws_lb.staging.dns_name
+  content = aws_lb.staging[0].dns_name
   proxied = false
   ttl     = 1
 }
