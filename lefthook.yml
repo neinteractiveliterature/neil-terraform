@@ -1,0 +1,4 @@
+pre-commit:
+  jobs:
+    - run: tofu validate
+    - run: tofu fmt -recursive
