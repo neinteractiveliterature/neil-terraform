@@ -25,7 +25,7 @@ module "intercode_aws_resources" {
     sms_number  = var.twilio.sms_number
   } : null
 
-  assets_host          = var.assets_host
+  assets_host          = var.assets.host
   uploads_host         = "https://${var.uploads.domain_name}"
   cloudwatch_log_group = var.cloudwatch_log_group
   intercode_host       = var.intercode_host

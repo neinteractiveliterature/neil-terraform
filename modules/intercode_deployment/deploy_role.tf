@@ -38,13 +38,13 @@ resource "aws_iam_role_policy" "intercode_ecs_deploy" {
         Effect    = "Allow"
         Action    = "ecs:RunTask"
         Resource  = "${aws_ecs_task_definition.intercode["web"].arn_without_revision}:*"
-        Condition = { ArnEquals = { "ecs:cluster" = var.cluster_id } }
+        Condition = { ArnEquals = { "ecs:cluster" = var.cluster.id } }
       },
       {
         Effect    = "Allow"
         Action    = "ecs:DescribeTasks"
-        Resource  = "arn:aws:ecs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:task/${var.cluster_name}/*"
-        Condition = { ArnEquals = { "ecs:cluster" = var.cluster_id } }
+        Resource  = "arn:aws:ecs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:task/${var.cluster.name}/*"
+        Condition = { ArnEquals = { "ecs:cluster" = var.cluster.id } }
       },
       {
         # These actions don't support resource-level permissions
@@ -67,9 +67,9 @@ resource "aws_iam_role_policy" "intercode_ecs_deploy" {
 
 # The release workflow's ecs-release job is skipped until this is set
 resource "github_actions_variable" "intercode_ecs_deploy_role_arn" {
-  count = var.github_variables_enabled ? 1 : 0
+  count = var.github.set_variables ? 1 : 0
 
-  repository    = var.github_repo_name
+  repository    = var.github.repo_name
   variable_name = "ECS_DEPLOY_ROLE_ARN"
   value         = aws_iam_role.intercode_ecs_deploy.arn
 
@@ -80,9 +80,9 @@ resource "github_actions_variable" "intercode_ecs_deploy_role_arn" {
 # Runs release:perform (database migrations and so on) as a one-off task before the ECS services are updated. The release
 # workflow deploys to Fly after this, against the already migrated database.
 resource "github_actions_variable" "intercode_ecs_run_release_task" {
-  count = var.github_variables_enabled ? 1 : 0
+  count = var.github.set_variables ? 1 : 0
 
-  repository    = var.github_repo_name
+  repository    = var.github.repo_name
   variable_name = "ECS_RUN_RELEASE_TASK"
   value         = "true"
 }

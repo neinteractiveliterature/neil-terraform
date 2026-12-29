@@ -17,7 +17,7 @@ output "alarm_sns_topic_arn" {
 output "certificate_arns" {
   value = merge(
     { for key, validation in aws_acm_certificate_validation.intercode_managed : key => validation.certificate_arn },
-    { for name in var.ingress.external_certificates_issued : name => aws_acm_certificate.intercode_external[name].arn },
+    { for name in var.certificates.external_issued : name => aws_acm_certificate.intercode_external[name].arn },
   )
 }
 

@@ -11,7 +11,7 @@ resource "aws_iam_group_policy" "intercode_production_rds_iam_auth" {
         Sid      = "RdsIamAuthConnect"
         Effect   = "Allow"
         Action   = "rds-db:connect"
-        Resource = "arn:aws:rds-db:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:dbuser:${var.db_resource_id}/${postgresql_role.db_user.name}"
+        Resource = "arn:aws:rds-db:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:dbuser:${var.database.resource_id}/${postgresql_role.db_user.name}"
       }
     ]
   })
@@ -24,11 +24,11 @@ resource "random_password" "db_user" {
 }
 
 resource "postgresql_role" "db_user" {
-  name     = var.db_user
+  name     = var.database.user
   login    = true
   password = random_password.db_user.result
 
-  connection_limit = var.db_connection_limit
+  connection_limit = var.database.connection_limit
 
   # This role predates Terraform management; only take over login/password
   # here and leave every other already-set attribute (connection_limit,
@@ -69,7 +69,7 @@ resource "postgresql_grant_role" "db_user_rds_iam" {
 # new token-based URL from reaching SSM before the grant that makes tokens
 # actually valid has landed.
 resource "terraform_data" "intercode_production_database_url" {
-  input = "postgres://${postgresql_role.db_user.name}@${var.db_endpoint}/${var.db_name}?sslrootcert=rds-global-bundle.pem&aws_rds_iam_auth_token_generator=default"
+  input = "postgres://${postgresql_role.db_user.name}@${var.database.endpoint}/${var.database.name}?sslrootcert=rds-global-bundle.pem&aws_rds_iam_auth_token_generator=default"
 
   depends_on = [postgresql_grant_role.db_user_rds_iam]
 }

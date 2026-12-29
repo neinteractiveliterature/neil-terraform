@@ -20,59 +20,7 @@ variable "intercode_host" {
   type        = string
 }
 
-variable "github_oidc_provider_arn" {
-  type        = string
-  description = "The ARN of the Github OpenID Connect provider."
-}
-
-variable "assets_cloudflare_zone_id" {
-  type        = string
-  description = "The ID of the Cloudflare zone the assets domain name is on."
-}
-
-variable "assets_bucket_name" {
-  type        = string
-  description = "The S3 bucket name to use for frontend assets."
-}
-
-variable "assets_host" {
-  type        = string
-  description = "The host name to use for frontend assets.  This will be backed by an S3 bucket."
-}
-
-variable "github_repo_name" {
-  type        = string
-  description = "The name of the same repo without its owner, which is what the GitHub provider takes."
-}
-
-variable "github_repo_full_name" {
-  type        = string
-  description = "The full name (owner/repo_name) of the Github repo that deploys to the assets bucket."
-}
-
-variable "github_variables_enabled" {
-  type        = bool
-  description = "Whether to set the repository's Actions variables. Only one deployment per repository can, since they share names."
-}
-
 variable "iam_name_prefix" {
-  type = string
-}
-
-variable "image" {
-  type    = string
-  default = "ghcr.io/neinteractiveliterature/intercode:latest"
-}
-
-variable "cluster_id" {
-  type = string
-}
-
-variable "cluster_name" {
-  type = string
-}
-
-variable "capacity_provider_name" {
   type = string
 }
 
@@ -82,56 +30,16 @@ variable "ssm_path" {
   type = string
 }
 
-variable "omitted_parameters" {
-  type    = list(string)
-  default = []
-}
-
-variable "extra_environment" {
-  type    = map(string)
-  default = {}
-}
-
-variable "autoscaling" {
-  type = bool
-}
-
-variable "web_count" {
-  type = number
-}
-
-variable "worker_count" {
-  type = number
-}
-
-variable "triggers" {
-  type = map(string)
-}
-
-variable "db_user" {
-  type = string
-}
-
-variable "db_connection_limit" {
-  type        = number
-  default     = -1
-  description = "Set when the role is created; later changes are ignored. -1 means no limit."
-}
-
 variable "cloudwatch_log_group" {
   type        = string
   description = "The app's CLOUDWATCH_LOG_GROUP setting."
 }
 
-variable "db_name" {
-  type = string
+variable "alarm_email_destinations" {
+  type = list(string)
 }
 
-variable "db_endpoint" {
-  type = string
-}
-
-variable "db_resource_id" {
+variable "add_security_headers_arn" {
   type = string
 }
 
@@ -143,35 +51,88 @@ variable "turnstile_domains" {
   type = list(string)
 }
 
-variable "ingress" {
+variable "cluster" {
+  description = "The ECS cluster that the services run on."
   type = object({
-    # null when there is no load balancer, which also leaves out its alarms
-    load_balancer = object({
+    id                     = string
+    name                   = string
+    capacity_provider_name = string
+    vpc_id                 = string
+    # Leave out when there is no load balancer, which also leaves out its alarms
+    load_balancer = optional(object({
       arn_suffix = string
-    })
-    managed_certificates = map(object({
+    }))
+  })
+}
+
+variable "database" {
+  type = object({
+    name        = string
+    user        = string
+    endpoint    = string
+    resource_id = string
+    # Set when the role is created; later changes are ignored. -1 means no limit.
+    connection_limit = optional(number, -1)
+  })
+}
+
+variable "assets" {
+  description = "Where frontend assets are served from: an S3 bucket behind the given host name."
+  type = object({
+    bucket_name        = string
+    host               = string
+    cloudflare_zone_id = string
+  })
+}
+
+variable "uploads" {
+  type = object({
+    bucket_name        = string
+    domain_name        = string
+    cloudflare_zone_id = string
+  })
+}
+
+# Kept apart from anything that comes from the load balancer: its listener needs these certificates, and OpenTofu tracks
+# dependencies per variable, so combining them would make a cycle
+variable "certificates" {
+  description = "Certificates for the load balancer to serve."
+  type = object({
+    # Zones in our Cloudflare account, which can be validated automatically. The first name is the certificate's main one.
+    managed = optional(map(object({
       zone_id = string
       names   = list(string)
-    }))
-    external_certificates                  = list(string)
-    external_certificates_issued           = list(string)
-    validation_records_published_elsewhere = list(string)
+    })), {})
+    external                               = optional(list(string), [])
+    external_issued                        = optional(list(string), [])
+    validation_records_published_elsewhere = optional(list(string), [])
   })
+  default = {}
 }
 
-variable "vpc_id" {
-  type = string
-}
-
-variable "twilio" {
+variable "github" {
+  description = "The repository that deploys to this deployment."
   type = object({
-    account_sid = string
-    auth_token  = string
-    sms_number  = string
+    # Without its owner, which is what the GitHub provider takes
+    repo_name         = string
+    repo_full_name    = string
+    oidc_provider_arn = string
+    # Whether to set the repository's Actions variables. Only one deployment per repository can, since they share names.
+    set_variables = bool
   })
+}
 
-  nullable = true
-  default  = null
+variable "service" {
+  description = "How the ECS services run."
+  type = object({
+    web_count          = number
+    worker_count       = number
+    autoscaling        = bool
+    triggers           = map(string)
+    image              = optional(string, "ghcr.io/neinteractiveliterature/intercode:latest")
+    extra_environment  = optional(map(string), {})
+    omitted_parameters = optional(list(string), [])
+  })
 }
 
 variable "stripe" {
@@ -183,20 +144,15 @@ variable "stripe" {
   default  = null
 }
 
-variable "add_security_headers_arn" {
-  type = string
-}
-
-variable "alarm_email_destinations" {
-  type = list(string)
-}
-
-variable "uploads" {
+variable "twilio" {
   type = object({
-    bucket_name        = string
-    domain_name        = string
-    cloudflare_zone_id = string
+    account_sid = string
+    auth_token  = string
+    sms_number  = string
   })
+
+  nullable = true
+  default  = null
 }
 
 variable "ses_configuration_set" {

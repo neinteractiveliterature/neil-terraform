@@ -90,7 +90,7 @@ resource "aws_ecs_task_definition" "intercode" {
 
   container_definitions = jsonencode([{
     name              = each.key
-    image             = var.image
+    image             = var.service.image
     command           = each.value.command
     essential         = true
     cpu               = each.value.cpu
@@ -99,13 +99,13 @@ resource "aws_ecs_task_definition" "intercode" {
     portMappings      = each.value.port_mappings
     healthCheck       = each.value.health_check
     environment = [
-      for name, value in merge(local.base_environment, local.autoscaling_environment, var.extra_environment) :
+      for name, value in merge(local.base_environment, local.autoscaling_environment, var.service.extra_environment) :
       { name = name, value = value }
     ]
     secrets = [
       for index, name in data.aws_ssm_parameters_by_path.intercode.names :
       { name = basename(name), valueFrom = data.aws_ssm_parameters_by_path.intercode.arns[index] }
-      if !contains(var.omitted_parameters, basename(name))
+      if !contains(var.service.omitted_parameters, basename(name))
     ]
     logConfiguration = {
       logDriver = "awslogs"
@@ -131,19 +131,19 @@ resource "aws_ecs_service" "intercode" {
   for_each = local.processes
 
   name    = "${var.name}_${each.key}"
-  cluster = var.cluster_id
+  cluster = var.cluster.id
   # Whichever is newer of our revision and the latest release's, so that applying doesn't roll a release back
   task_definition = "${aws_ecs_task_definition.intercode[each.key].family}:${max(
     aws_ecs_task_definition.intercode[each.key].revision,
     data.aws_ecs_task_definition.intercode[each.key].revision,
   )}"
-  desired_count = each.key == "web" ? var.web_count : var.worker_count
+  desired_count = each.key == "web" ? var.service.web_count : var.service.worker_count
 
   # A deploy can fit one extra web task on the instance, but not an extra web task and an extra worker
   deployment_minimum_healthy_percent = each.key == "web" ? 100 : 0
   deployment_maximum_percent         = each.key == "web" ? 150 : 100
 
-  health_check_grace_period_seconds = each.key == "web" && var.ingress.load_balancer != null ? 120 : null
+  health_check_grace_period_seconds = each.key == "web" && var.cluster.load_balancer != null ? 120 : null
   # Lets "aws ecs execute-command" open a shell in a running task. Tasks started before this was turned on need replacing.
   enable_execute_command = true
 
@@ -151,10 +151,10 @@ resource "aws_ecs_service" "intercode" {
   force_new_deployment = true
   triggers = merge({
     aws_resources_version = module.intercode_aws_resources.ssm_parameters_version
-  }, var.triggers)
+  }, var.service.triggers)
 
   capacity_provider_strategy {
-    capacity_provider = var.capacity_provider_name
+    capacity_provider = var.cluster.capacity_provider_name
     weight            = 1
   }
 
@@ -176,7 +176,7 @@ resource "aws_ecs_service" "intercode" {
 
   dynamic "load_balancer" {
     # AWS rejects a target group that no load balancer uses, so the service is detached while there is none
-    for_each = each.key == "web" && var.ingress.load_balancer != null ? [aws_lb_target_group.intercode.arn] : []
+    for_each = each.key == "web" && var.cluster.load_balancer != null ? [aws_lb_target_group.intercode.arn] : []
 
     content {
       target_group_arn = load_balancer.value
@@ -208,7 +208,7 @@ resource "aws_cloudwatch_metric_alarm" "intercode_ecs_memory" {
   alarm_actions       = [module.intercode_aws_resources.alarm_sns_topic_arn]
 
   dimensions = {
-    ClusterName = var.cluster_name
+    ClusterName = var.cluster.name
     ServiceName = aws_ecs_service.intercode[each.key].name
   }
 }

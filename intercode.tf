@@ -57,29 +57,14 @@ data "sentry_organization_integration" "slack" {
 module "intercode_production" {
   source = "./modules/intercode_deployment"
 
-  name                      = "intercode_production"
-  intercode_host            = "www.neilhosting.net"
-  intercode_ref             = local.intercode_ref
-  neil_modules_ref          = local.neil_modules_ref
-  assets_cloudflare_zone_id = cloudflare_zone.neilhosting_net.id
-  github_oidc_provider_arn  = module.github-oidc.oidc_provider_arn
-  assets_bucket_name        = "intercode2-production-assets"
-  assets_host               = "assets.neilhosting.net"
-  github_repo_name          = github_repository.intercode.name
-  github_repo_full_name     = github_repository.intercode.full_name
-  github_variables_enabled  = true
-  iam_name_prefix           = "intercode-ecs"
-  vpc_id                    = module.shared_infrastructure.vpc_id
-  cluster_id                = module.shared_infrastructure.production_ecs_cluster_id
-  cluster_name              = module.shared_infrastructure.production_ecs_cluster_name
-  capacity_provider_name    = module.shared_infrastructure.ecs_capacity_provider_name
-  ssm_path                  = "/intercode_production"
-  db_name                   = "intercode_production"
-  db_user                   = "intercode_production"
-  cloudwatch_log_group      = "intercode2_production"
-  db_resource_id            = module.shared_infrastructure.production_db_resource_id
-  db_endpoint               = module.shared_infrastructure.production_db_endpoint
-  cloudflare_account_id     = cloudflare_account.neil.id
+  name                  = "intercode_production"
+  intercode_host        = "www.neilhosting.net"
+  intercode_ref         = local.intercode_ref
+  neil_modules_ref      = local.neil_modules_ref
+  iam_name_prefix       = "intercode-ecs"
+  ssm_path              = "/intercode_production"
+  cloudwatch_log_group  = "intercode2_production"
+  cloudflare_account_id = cloudflare_account.neil.id
   # Sign-in and sign-up all happen on one OIDC issuer host, whichever convention domain someone started on, so no other
   # domain shows the widget. (A widget can only have 10 domains anyway.)
   turnstile_domains        = toset(["neilhosting.net", "www.neilhosting.net"])
@@ -88,20 +73,6 @@ module "intercode_production" {
     "natbudin@gmail.com"
   ])
   ses_configuration_set = module.intercode_ses_email_receiving.configuration_set_name
-
-  # Lets the app's autoscaler set how many tasks each service runs
-  autoscaling = true
-
-  # Task counts the services are created with. Changing these doesn't affect existing services, since the autoscaler
-  # owns their counts; use "aws ecs update-service --desired-count" instead.
-  web_count    = 2
-  worker_count = 1
-
-  # Tasks read their SSM parameters when they start, so replace them when a module changes one
-  triggers = {
-    sentry_version       = module.intercode_sentry.ssm_parameters_version
-    forwardemail_version = module.forwardemail_receiving.ssm_parameters_version
-  }
 
   uploads = {
     bucket_name        = "intercode2-production"
@@ -120,13 +91,53 @@ module "intercode_production" {
     secret_key      = local.secrets["intercode_stripe_secret_key"]
   }
 
-  ingress = {
+  cluster = {
+    id                     = module.shared_infrastructure.production_ecs_cluster_id
+    name                   = module.shared_infrastructure.production_ecs_cluster_name
+    capacity_provider_name = module.shared_infrastructure.ecs_capacity_provider_name
+    vpc_id                 = module.shared_infrastructure.vpc_id
     load_balancer = {
       arn_suffix = module.shared_infrastructure.production_lb_arn_suffix
     }
+  }
 
+  database = {
+    name        = "intercode_production"
+    user        = "intercode_production"
+    endpoint    = module.shared_infrastructure.production_db_endpoint
+    resource_id = module.shared_infrastructure.production_db_resource_id
+  }
+
+  assets = {
+    bucket_name        = "intercode2-production-assets"
+    host               = "assets.neilhosting.net"
+    cloudflare_zone_id = cloudflare_zone.neilhosting_net.id
+  }
+
+  github = {
+    repo_name         = github_repository.intercode.name
+    repo_full_name    = github_repository.intercode.full_name
+    oidc_provider_arn = module.github-oidc.oidc_provider_arn
+    set_variables     = true
+  }
+
+  service = {
+    # Task counts the services are created with. Changing these doesn't affect existing services, since the autoscaler
+    # owns their counts; use "aws ecs update-service --desired-count" instead.
+    web_count    = 2
+    worker_count = 1
+    # Lets the app's autoscaler set how many tasks each service runs
+    autoscaling = true
+    # Tasks read their SSM parameters when they start, so replace them when a module changes one
+    triggers = {
+      sentry_version       = module.intercode_sentry.ssm_parameters_version
+      forwardemail_version = module.forwardemail_receiving.ssm_parameters_version
+    }
+  }
+
+  certificates = {
     # Zones in our Cloudflare account, which Terraform can validate by itself. The first name is the certificate's main one.
-    managed_certificates = {
+    managed = {
       "neilhosting.net" = {
         zone_id = cloudflare_zone.neilhosting_net.id
         names   = ["*.neilhosting.net", "neilhosting.net"]
@@ -153,8 +164,9 @@ module "intercode_production" {
       }
     }
 
-    # DNS for these is elsewhere, so someone has to add each one's validation record by hand (see the intercode_external_certificate_validation_records output)
-    external_certificates = toset([
+    # DNS for these is elsewhere, so someone has to add each one's validation record by hand (see the
+    # intercode_external_certificate_validation_records output)
+    external = toset([
       "*.beconlarp.com",
       "*.festivalofthelarps.com",
       "*.tapestrieslarp.org",
@@ -164,7 +176,7 @@ module "intercode_production" {
     ])
 
     # Add a name here once its certificate has been issued, to have the load balancer serve it
-    external_certificates_issued = toset([
+    external_issued = toset([
       "*.beconlarp.com",
       "*.festivalofthelarps.com",
       "*.tapestrieslarp.org",

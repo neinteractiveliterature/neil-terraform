@@ -1,5 +1,5 @@
 locals {
-  intercode_alb_alarm_dimensions    = { LoadBalancer = try(var.ingress.load_balancer.arn_suffix, null) }
+  intercode_alb_alarm_dimensions    = { LoadBalancer = try(var.cluster.load_balancer.arn_suffix, null) }
   intercode_target_alarm_dimensions = merge(local.intercode_alb_alarm_dimensions, { TargetGroup = aws_lb_target_group.intercode.arn_suffix })
 
   # In the 30 days to 2026-12-22, Fly's busiest five minutes had 8 server errors
@@ -55,9 +55,9 @@ locals {
   # A wildcard and its apex share one validation record, so the apex is left out
   certificate_validations = {
     for pair in flatten([
-      for key, certificate in var.ingress.managed_certificates : [
+      for key, certificate in var.certificates.managed : [
         for name in certificate.names : { certificate = key, name = name }
-        if !contains(certificate.names, "*.${name}") && !contains(var.ingress.validation_records_published_elsewhere, name)
+        if !contains(certificate.names, "*.${name}") && !contains(var.certificates.validation_records_published_elsewhere, name)
       ]
     ]) : pair.name => pair.certificate
   }
@@ -65,7 +65,7 @@ locals {
 
 resource "aws_lb_target_group" "intercode" {
   name                 = replace(var.name, "_", "-")
-  vpc_id               = var.vpc_id
+  vpc_id               = var.cluster.vpc_id
   port                 = 3000
   protocol             = "HTTP"
   target_type          = "instance"
@@ -80,7 +80,7 @@ resource "aws_lb_target_group" "intercode" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "intercode_alb" {
-  for_each = { for name, alarm in local.intercode_alb_alarms : name => alarm if var.ingress.load_balancer != null }
+  for_each = { for name, alarm in local.intercode_alb_alarms : name => alarm if var.cluster.load_balancer != null }
 
   alarm_name          = "${var.name} ${each.key}"
   alarm_description   = each.value.description
@@ -99,7 +99,7 @@ resource "aws_cloudwatch_metric_alarm" "intercode_alb" {
 # From 2026-11-23 to 2026-12-21, the 95th percentile of Fly's response times in any busy five minutes never passed 1.3
 # seconds. Quieter periods are ignored, since a few slow reports would be enough to set it off.
 resource "aws_cloudwatch_metric_alarm" "intercode_slow_responses" {
-  count = var.ingress.load_balancer != null ? 1 : 0
+  count = var.cluster.load_balancer != null ? 1 : 0
 
   alarm_name          = "${var.name} slow responses"
   alarm_description   = "More than 5% of requests have taken over 2 seconds for 10 minutes."
@@ -134,7 +134,7 @@ resource "aws_cloudwatch_metric_alarm" "intercode_slow_responses" {
 }
 
 resource "aws_acm_certificate" "intercode_managed" {
-  for_each = var.ingress.managed_certificates
+  for_each = var.certificates.managed
 
   domain_name               = each.value.names[0]
   subject_alternative_names = slice(each.value.names, 1, length(each.value.names))
@@ -148,7 +148,7 @@ resource "aws_acm_certificate" "intercode_managed" {
 resource "cloudflare_dns_record" "intercode_certificate_validation" {
   for_each = local.certificate_validations
 
-  zone_id = var.ingress.managed_certificates[each.value].zone_id
+  zone_id = var.certificates.managed[each.value].zone_id
   name = trimsuffix(one([
     for option in aws_acm_certificate.intercode_managed[each.value].domain_validation_options :
     option.resource_record_name if option.domain_name == each.key
@@ -162,7 +162,7 @@ resource "cloudflare_dns_record" "intercode_certificate_validation" {
 }
 
 resource "aws_acm_certificate_validation" "intercode_managed" {
-  for_each = var.ingress.managed_certificates
+  for_each = var.certificates.managed
 
   certificate_arn = aws_acm_certificate.intercode_managed[each.key].arn
 
@@ -170,7 +170,7 @@ resource "aws_acm_certificate_validation" "intercode_managed" {
 }
 
 resource "aws_acm_certificate" "intercode_external" {
-  for_each = toset(var.ingress.external_certificates)
+  for_each = toset(var.certificates.external)
 
   domain_name       = each.value
   validation_method = "DNS"

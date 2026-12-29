@@ -46,8 +46,8 @@ locals {
   }
 
   # What the app's ECS hosting adapter needs. Without these it leaves the services alone.
-  autoscaling_environment = var.autoscaling ? {
-    ECS_CLUSTER        = var.cluster_name
+  autoscaling_environment = var.service.autoscaling ? {
+    ECS_CLUSTER        = var.cluster.name
     ECS_WEB_SERVICE    = "${var.name}_web"
     ECS_WORKER_SERVICE = "${var.name}_shoryuken"
   } : {}
