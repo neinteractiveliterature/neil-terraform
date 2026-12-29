@@ -15,7 +15,7 @@ locals {
 
 resource "cloudflare_zone" "intercon_cc" {
   account = {
-    id = "9e36b5cabcd5529d3bd08131b7541c06"
+    id = var.cloudflare_account_id
   }
   name = "intercon.cc"
 }

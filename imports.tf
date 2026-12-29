@@ -1721,3 +1721,38 @@ moved {
   from = module.rotator_sst_github_deployment
   to   = module.rotator_production.module.rotator_sst_github_deployment
 }
+
+moved {
+  from = cloudflare_zone.intercon_cc
+  to   = module.managed_domains.cloudflare_zone.intercon_cc
+}
+
+moved {
+  from = aws_s3_bucket.intercon_cc
+  to   = module.managed_domains.aws_s3_bucket.intercon_cc
+}
+
+moved {
+  from = aws_s3_bucket_public_access_block.intercon_cc
+  to   = module.managed_domains.aws_s3_bucket_public_access_block.intercon_cc
+}
+
+moved {
+  from = aws_s3_bucket_policy.intercon_cc
+  to   = module.managed_domains.aws_s3_bucket_policy.intercon_cc
+}
+
+moved {
+  from = aws_s3_bucket_website_configuration.intercon_cc
+  to   = module.managed_domains.aws_s3_bucket_website_configuration.intercon_cc
+}
+
+moved {
+  from = cloudflare_dns_record.intercon_cc_apex_alias
+  to   = module.managed_domains.cloudflare_dns_record.intercon_cc_apex_alias
+}
+
+moved {
+  from = cloudflare_dns_record.www_intercon_cc_cname
+  to   = module.managed_domains.cloudflare_dns_record.www_intercon_cc_cname
+}

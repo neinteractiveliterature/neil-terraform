@@ -16,6 +16,12 @@ output "interactiveliterature_org" {
   }
 }
 
+output "intercon_cc" {
+  value = {
+    id = cloudflare_zone.intercon_cc.id
+  }
+}
+
 output "interconlarp_org" {
   value = {
     id = cloudflare_zone.interconlarp_org.id
