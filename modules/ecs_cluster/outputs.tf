@@ -20,10 +20,6 @@ output "capacity_provider_name" {
   ])
 }
 
-output "autoscaling_group_name" {
-  value = aws_autoscaling_group.ecs.name
-}
-
 output "lb_arn" {
   value = one(aws_lb.this[*].arn)
 }
@@ -36,6 +32,3 @@ output "lb_dns_name" {
   value = one(aws_lb.this[*].dns_name)
 }
 
-output "https_listener_arn" {
-  value = one(aws_lb_listener.https[*].arn)
-}

@@ -38,13 +38,13 @@ resource "aws_iam_role_policy" "intercode_ecs_deploy" {
         Effect    = "Allow"
         Action    = "ecs:RunTask"
         Resource  = "${aws_ecs_task_definition.intercode["web"].arn_without_revision}:*"
-        Condition = { ArnEquals = { "ecs:cluster" = var.ecs.cluster_arn } }
+        Condition = { ArnEquals = { "ecs:cluster" = var.cluster_id } }
       },
       {
         Effect    = "Allow"
         Action    = "ecs:DescribeTasks"
-        Resource  = "arn:aws:ecs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:task/${var.ecs.cluster_name}/*"
-        Condition = { ArnEquals = { "ecs:cluster" = var.ecs.cluster_arn } }
+        Resource  = "arn:aws:ecs:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:task/${var.cluster_name}/*"
+        Condition = { ArnEquals = { "ecs:cluster" = var.cluster_id } }
       },
       {
         # These actions don't support resource-level permissions
@@ -63,11 +63,6 @@ resource "aws_iam_role_policy" "intercode_ecs_deploy" {
       },
     ]
   })
-}
-
-output "intercode_ecs_deploy_role_arn" {
-  description = "ARN of the role the intercode release workflow assumes to deploy to ECS."
-  value       = aws_iam_role.intercode_ecs_deploy.arn
 }
 
 # The release workflow's ecs-release job is skipped until this is set

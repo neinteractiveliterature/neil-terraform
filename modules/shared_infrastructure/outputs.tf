@@ -22,16 +22,8 @@ output "production_ecs_cluster_name" {
   value = module.production_ecs_cluster.cluster_name
 }
 
-output "production_ecs_https_listener_arn" {
-  value = module.production_ecs_cluster.https_listener_arn
-}
-
 output "ecs_capacity_provider_name" {
   value = module.production_ecs_cluster.capacity_provider_name
-}
-
-output "ecs_autoscaling_group_name" {
-  value = module.production_ecs_cluster.autoscaling_group_name
 }
 
 output "vpc_id" {
@@ -52,10 +44,6 @@ output "production_db_address" {
 
 output "production_db_port" {
   value = aws_db_instance.neil_production.port
-}
-
-output "safety_phone_number" {
-  value = twilio_phone_number.safety.phone_number
 }
 
 output "neil_010_phone_number" {

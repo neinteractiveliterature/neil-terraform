@@ -122,7 +122,7 @@ module "deployment" {
   github_oidc_provider_arn  = var.github_oidc_provider_arn
   assets_host               = "assets.staging.neilhosting.net"
   assets_bucket_name        = "neil-intercode-staging-assets"
-  assets_cloudflare_zone_id = var.assets_cloudflare_zone_id
+  assets_cloudflare_zone_id = var.cloudflare_zone_id
   add_security_headers_arn  = var.add_security_headers_arn
 
   db_name = "intercode_staging"
@@ -164,14 +164,8 @@ module "deployment" {
     cloudflare_zone_id = var.cloudflare_zone_id
   }
 
-  ecs = {
-    cluster_arn  = module.staging_ecs_cluster.cluster_arn
-    cluster_name = module.staging_ecs_cluster.cluster_name
-  }
-
   ingress = {
     load_balancer = var.load_balancer_enabled ? {
-      arn        = module.staging_ecs_cluster.lb_arn
       arn_suffix = module.staging_ecs_cluster.lb_arn_suffix
     } : null
     managed_certificates = {

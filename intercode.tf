@@ -1,31 +1,3 @@
-locals {
-  intercode_domains = toset([
-    "*.beconlarp.com",
-    "*.neilhosting.net",
-    "thepitch.aegames.org",
-    "*.demo.concentral.net",
-    "*.gbls.concentral.net",
-    "*.festivalofthelarps.com",
-    "*.extraconlarp.org",
-    "neilhosting.net",
-    "www.neilhosting.net",
-    "5pi-con.natbudin.com",
-    "*.concentral.net",
-    "*.interactiveliterature.org",
-    "signups.greaterbostonlarpsociety.org",
-    "*.interconlarp.org"
-  ])
-
-  # Auth (sign-up included) now happens on a single OIDC issuer host
-  # regardless of which convention domain the user started on -- other
-  # domains never actually render the Turnstile widget, so they don't need
-  # to be here. (A Turnstile widget can only have 10 domains anyway; the
-  # full intercode_domains list has more than that.)
-  intercode_turnstile_domains = toset(["neilhosting.net", "www.neilhosting.net"])
-}
-
-
-
 module "intercode_sentry" {
   source = "https://github.com/neinteractiveliterature/intercode/archive/${local.intercode_ref}.tar.gz//intercode-${local.intercode_ref}/terraform/modules/sentry"
 
@@ -108,8 +80,10 @@ module "intercode_production" {
   db_resource_id            = module.shared_infrastructure.production_db_resource_id
   db_endpoint               = module.shared_infrastructure.production_db_endpoint
   cloudflare_account_id     = cloudflare_account.neil.id
-  turnstile_domains         = toset(["neilhosting.net", "www.neilhosting.net"])
-  add_security_headers_arn  = aws_lambda_function.addSecurityHeaders.qualified_arn
+  # Sign-in and sign-up all happen on one OIDC issuer host, whichever convention domain someone started on, so no other
+  # domain shows the widget. (A widget can only have 10 domains anyway.)
+  turnstile_domains        = toset(["neilhosting.net", "www.neilhosting.net"])
+  add_security_headers_arn = aws_lambda_function.addSecurityHeaders.qualified_arn
   alarm_email_destinations = toset([
     "natbudin@gmail.com"
   ])
@@ -127,11 +101,6 @@ module "intercode_production" {
   triggers = {
     sentry_version       = module.intercode_sentry.ssm_parameters_version
     forwardemail_version = module.forwardemail_receiving.ssm_parameters_version
-  }
-
-  ecs = {
-    cluster_arn  = module.shared_infrastructure.production_ecs_cluster_arn
-    cluster_name = module.shared_infrastructure.production_ecs_cluster_name
   }
 
   uploads = {
@@ -153,7 +122,6 @@ module "intercode_production" {
 
   ingress = {
     load_balancer = {
-      arn        = module.shared_infrastructure.production_lb_arn
       arn_suffix = module.shared_infrastructure.production_lb_arn_suffix
     }
 
@@ -185,7 +153,7 @@ module "intercode_production" {
       }
     }
 
-    # DNS for these is elsewhere, so someone has to add each one's validation record by hand (see the output below)
+    # DNS for these is elsewhere, so someone has to add each one's validation record by hand (see the intercode_external_certificate_validation_records output)
     external_certificates = toset([
       "*.beconlarp.com",
       "*.festivalofthelarps.com",

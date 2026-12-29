@@ -147,7 +147,6 @@ variable "ingress" {
   type = object({
     # null when there is no load balancer, which also leaves out its alarms
     load_balancer = object({
-      arn        = string
       arn_suffix = string
     })
     managed_certificates = map(object({
@@ -162,13 +161,6 @@ variable "ingress" {
 
 variable "vpc_id" {
   type = string
-}
-
-variable "ecs" {
-  type = object({
-    cluster_arn  = string
-    cluster_name = string
-  })
 }
 
 variable "twilio" {
