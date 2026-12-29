@@ -1,21 +1,20 @@
-output "intercode_aws_access_key_id" {
-  description = "AWS access key ID for the Intercode production IAM user."
-  value       = module.intercode_aws_resources.iam_access_key_id
+output "intercode_external_certificate_validation_records" {
+  description = "CNAME records to add by hand so that the externally-hosted domains' certificates can be issued."
+  value       = module.intercode_production.external_certificate_validation_records
 }
 
-output "intercode_aws_secret_access_key" {
-  description = "AWS secret access key for the Intercode production IAM user."
-  value       = module.intercode_aws_resources.iam_access_key_secret
-  sensitive   = true
+# Set as SST secrets on the website by hand
+output "www_interactiveliterature_org_production_database_url" {
+  sensitive = true
+  value     = module.neil_website_production.database_url
 }
 
-output "larp_library_sentry_dsn" {
-  description = "Sentry DSN for the Larp Library app (server + frontend). Not secret — safe to set as a plain Fly env var / fly.toml value."
-  value       = data.sentry_all_keys.larp_library.keys[0].dsn["public"]
+output "www_interactiveliterature_org_smtp_url" {
+  sensitive = true
+  value     = module.neil_website_production.smtp_url
 }
 
-output "larp_library_sentry_release_token" {
-  description = "Auth token for the Larp Library release rake task to create Sentry releases/deploys. Set by hand via `flyctl secrets set` — see larp_library.tf."
-  value       = var.sentry_auth_token
-  sensitive   = true
+output "cantrip_production_database_url" {
+  value     = "postgres://${module.cantrip_database.role_name}:${module.cantrip_database.password}@${module.shared_infrastructure.production_db_endpoint}/${module.cantrip_database.name}?sslmode=verify-full&sslrootcert=rds-global-bundle.pem"
+  sensitive = true
 }

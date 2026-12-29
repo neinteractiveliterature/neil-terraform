@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copies Larp Library's production BETTER_AUTH_SECRET from SST into OpenTofu's state, as version 1, without displaying
-# it (see larp_library.tf). Run once, before the first apply.
+# it (see modules/larp_library). Run once, before the first apply.
 #
 #   scripts/import-larp-library-better-auth-secret.sh [app checkout]
 set -euo pipefail
@@ -18,8 +18,8 @@ case $secret in
 esac
 
 # The import prints the value, so discard all of its output
-if tofu -chdir="$infra" import 'random_password.larp_library_better_auth["1"]' "$secret" >/dev/null 2>&1; then
-  echo "Imported the secret. tofu plan must not create any random_password.larp_library_better_auth."
+if tofu -chdir="$infra" import 'module.larp_library_production.module.larp_library_better_auth_secret.random_password.this["1"]' "$secret" >/dev/null 2>&1; then
+  echo "Imported the secret. tofu plan must not create a password in module.larp_library_production.module.larp_library_better_auth_secret."
 else
   echo "Import failed. Are the other secrets copied, are you signed in to AWS, and is it not already imported?" >&2
   exit 1

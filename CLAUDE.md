@@ -6,8 +6,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 OpenTofu (not HashiCorp Terraform CLI) configuration that manages all infrastructure for New England
 Interactive Literature (NEIL): AWS, Cloudflare DNS/zones, GitHub repos, Sentry,
-Rollbar, and Stripe webhooks. It's a single flat root module — no environments, no workspaces, no
-per-app subdirectories. Every `.tf` file at the root is part of one big plan.
+Stripe webhooks and Twilio. It's one root module with one state — no environments or workspaces — that
+wires together the local modules under `modules/`. Everything is part of one big plan.
 
 ## Commands
 
@@ -30,12 +30,12 @@ This is infra-as-code, not an application — there is no build/test suite. The 
 ## Secrets
 
 Nearly every credential (API keys, tokens, IAM secrets exposed to Terraform) lives in SSM Parameter
-Store under `/neil-terraform/<name>`, read once in `main.tf` via
+Store under `/neil-terraform/<name>`, read once in `state.tf` via
 `data.aws_ssm_parameters_by_path.neil_terraform_secrets` and exposed everywhere else as
 `local.secrets["<name>"]`. When a resource needs a new secret, add the SSM parameter (out of band,
 via AWS CLI/console) and reference it through `local.secrets`, rather than a new `.tfvars` variable.
 `aws_profile` is the one exception — it authenticates the provider itself, so it stays a plain
-tfvar in `secrets.auto.tfvars`.
+tfvar in `secrets.auto.tfvars`. Modules don't read `local.secrets`; the root passes each value in.
 
 ## Shared modules
 
@@ -50,26 +50,51 @@ any new source. Intercode sources use GitHub's commit archive URL, which downloa
   `intercode_aws_resources`, `sentry`, `ses_email_receiving`, `forwardemail_receiving`. This lives in
   the separate `intercode` app repo, not here.
 
-## Per-domain files
+## Layout
 
-Files named after a domain (`concentral.net.tf`, `extraconlarp.org.tf`, `interconlarp.org.tf`,
-`neilhosting.net.tf`, `occultopus.org.tf`, `intercon.cc.tf`, `interactiveliterature.org.tf`,
-`larp_library.tf`) follow the same shape: a `cloudflare_zone`, its zone settings (SSL mode,
-always-use-https, security headers), an apex-redirect module instance, either an SES or ForwardEmail
-receiving-domain module for inbound mail, and a pile of `cloudflare_dns_record` resources (often
-`for_each`-driven from a `locals` map of subdomain → target). When adding a new domain, copy the
-pattern from the most recently touched file of this kind rather than inventing a new shape.
+The root holds providers, shared accounts and users, and the module calls. Each app has its own root file
+(`intercode_production.tf`, `rotator_production.tf`, …) with its GitHub repository and its module call.
 
-App/service files (`intercode.tf`, `listmonk.tf`, `rotator.tf`, `gamewrap.tf`,
-`intercon_furniture.tf`) hold the non-DNS resources for one specific service — IAM users/groups,
-GitHub repo config, Sentry/Rollbar projects, module wiring.
+- `modules/intercode_deployment`, `listmonk`, `neil_website`, `rotator`, `larp_library`, `game_wrap` — one
+  deployment of one app.
+- `modules/shared_infrastructure` (VPC, production ECS cluster and load balancer, Postgres server, Twilio),
+  `ecs_cluster`, `infrastructure_repo` — what apps run on, and this repository's own setup.
+- `modules/managed_domains` — one file per domain: the zone, its settings, apex redirect, inbound mail and DNS
+  records. When adding a domain, copy the most recently touched file rather than inventing a new shape.
+- `modules/postgres_database`, `versioned_secret` — building blocks that other modules call.
+
+## Module design
+
+The idea is that each module owns one thing completely, and the root wires things together.
+`intercode_deployment` is the model for app modules.
+
+1. **Own everything the thing needs.** An app's database, roles, SSM parameters, Sentry project and IAM live in
+   its module, so adding or removing an app happens in one place.
+2. **Shared things stay outside and are passed in**: the load balancer, Postgres server, DNS zones, GitHub
+   repositories.
+3. **Every app module can be deployed more than once.** Names, domains, paths and buckets come from inputs (SST
+   apps take a `stage`). Anything only one copy can hold, such as a repository's Actions secrets, sits behind a
+   flag (`github.set_secrets`, or `set_variables` for Intercode).
+4. **Extract repeated mechanics** into a module of their own, as with `postgres_database`.
+5. **Building blocks return values** and let the caller decide what to do with them. `versioned_secret` generates
+   secrets; it doesn't assume a JSON format or an SSM parameter.
+6. **Group related inputs into objects** (`database`, `sentry`, `github`) rather than many flat variables.
+7. **A refactor changes no infrastructure** (see `moved` blocks below). Make new behavior a separate change.
+
+Pitfalls that `tofu validate` doesn't catch:
+
+- A module without `required_providers` for `cloudflare` or `github` gets the `hashicorp/` provider of the same
+  name. Watch for unexpected additions to `.terraform.lock.hcl`.
+- A module copied from another can keep the original's names, slugs or SSM paths. Read the plan.
+- A module's outputs aren't visible to `tofu output` until the root re-exports them (`outputs.tf`).
 
 ## Database
 
-One shared RDS Postgres instance, `aws_db_instance.neil_production` (`neil_production.tf`), hosts
-every app's database as a separate role/schema (e.g. `intercode_production`). Roles are managed
-directly against the live instance with the `cyrilgdn/postgresql` provider (not through the AWS
-provider). Migration to RDS IAM authentication is in progress on a per-role basis: granting a role
+One shared RDS Postgres instance, `aws_db_instance.neil_production`
+(`modules/shared_infrastructure/neil_production_db.tf`), hosts every app's database, each with its own role
+(e.g. `intercode_production`). Databases and roles are managed directly against the live instance with the
+`cyrilgdn/postgresql` provider (not through the AWS provider), by way of `modules/postgres_database`. Its
+password rotation is described in `docs/rotating-database-passwords.md`. Migration to RDS IAM authentication is in progress on a per-role basis: granting a role
 `rds_iam` immediately invalidates its stored password (not a gradual coexistence), so only do this
 once the consuming app is confirmed to generate its own IAM auth tokens.
 
@@ -82,12 +107,15 @@ once the consuming app is confirmed to generate its own IAM auth tokens.
 
 ## `moved` blocks
 
-Many files carry `moved { from = ... to = ... }` blocks from incremental refactors of inline
-resources into shared modules, usually with a comment noting when the move is NOT a clean rename
-(i.e. it forces a resource recreation because a name changed) and what manual follow-up that implies
-(e.g. re-confirming SNS subscriptions, updating app credentials). When doing a similar refactor,
-follow this pattern — add the `moved` block and call out ForceNew implications in a comment — rather
-than deleting and recreating resources silently.
+Refactors need `moved { from = ... to = ... }` blocks, collected in `imports.tf`. After moving things, run
+`tofu plan`: a clean refactor shows 0 to add, change or destroy. When a move is NOT a clean rename (it forces a
+resource recreation because a name changed), say so in a comment with the manual follow-up that implies (e.g.
+re-confirming SNS subscriptions, updating app credentials), rather than letting resources be deleted and
+recreated silently.
+
+- Moving a whole `module` call takes one block; its instances come with it.
+- To move something back where it was, remove the original block as well, or the two make a cycle.
+- Adding `count` to a resource that earlier blocks already move may need an explicit move to `[0]`.
 
 ## Scope discipline (infra-specific)
 

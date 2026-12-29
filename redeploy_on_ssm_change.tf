@@ -11,5 +11,5 @@ module "redeploy_on_ssm_change" {
   }
   github_app_id              = "Iv23liGuguAcsMNZcG1O"
   private_key_parameter_name = "/github-apps/redeploy/private-key"
-  alarm_actions              = [module.intercode_aws_resources.alarm_sns_topic_arn]
+  alarm_actions              = [module.intercode_production.alarm_sns_topic_arn]
 }

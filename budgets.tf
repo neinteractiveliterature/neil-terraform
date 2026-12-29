@@ -1,7 +1,7 @@
 # The budget watches spend before credits, so that it tracks real usage while AWS credits are paying for it. A normal
 # month is around $75, so the 85% alert means that something changed.
 #
-# The database's reservation (neil_production_db.tf) runs out around May 20, 2027. Credits can't buy one up front, so
+# The database's reservation (modules/shared_infrastructure/neil_production_db.tf) runs out around May 20, 2027. Credits can't buy one up front, so
 # the plan is a no-upfront reservation, once AWS confirms that credits can pay for it. That would add about $17 a month,
 # and the limit will need raising to match.
 import {

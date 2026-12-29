@@ -9,7 +9,7 @@ on:
     paths:
       - "**.tf"
       - .terraform.lock.hcl
-      - lambda/**
+      - "**/lambda/**"
       - scripts/plan-*
       - .github/workflows/plan.yaml
 
@@ -65,8 +65,8 @@ jobs:
         # -lock=false because the role can't write to the state bucket.
         run: |
           tofu plan -json -input=false -lock=false -out=tfplan \
-            -exclude=github_actions_secret.rotator_sentry_auth_token \
-            -exclude=github_actions_secret.larp_library_sentry_auth_token >"$RUNNER_TEMP/plan.jsonl" 2>/dev/null ||
+            -exclude=module.rotator_production.github_actions_secret.rotator_sentry_auth_token \
+            -exclude=module.larp_library_production.github_actions_secret.larp_library_sentry_auth_token >"$RUNNER_TEMP/plan.jsonl" 2>/dev/null ||
             {
               echo "::error::tofu plan failed. Where and why, as far as can safely be shown:"
               jq -r -f scripts/plan-errors.jq "$RUNNER_TEMP/plan.jsonl" | sort | uniq -c

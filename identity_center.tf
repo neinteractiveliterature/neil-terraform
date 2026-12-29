@@ -49,7 +49,7 @@ resource "aws_identitystore_user" "nbudin" {
   }
 }
 
-# Group memberships (mirrors the aws_iam_user_group_membership assignments in users.tf)
+# Group memberships (mirrors the aws_iam_user_group_membership assignments in iam.tf)
 
 resource "aws_identitystore_group_membership" "dkapell_ops_admin" {
   identity_store_id = local.identity_store_id
@@ -63,7 +63,7 @@ resource "aws_identitystore_group_membership" "nbudin_ops_admin" {
   member_id         = aws_identitystore_user.nbudin.user_id
 }
 
-# Permission sets (mirror the IAM group policies in admin-groups.tf)
+# Permission sets (mirror the IAM group policies in iam.tf)
 
 resource "aws_ssoadmin_permission_set" "ops_admin" {
   name         = "ops-admin"
