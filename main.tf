@@ -123,6 +123,31 @@ module "larp_library_production" {
   }
 }
 
+module "rotator_production" {
+  source = "./modules/rotator"
+
+  neil_modules_ref                  = local.neil_modules_ref
+  cloudflare_account_id             = cloudflare_account.neil.id
+  github_oidc_provider_arn          = module.github-oidc.oidc_provider_arn
+  interactiveliterature_org_zone_id = module.managed_domains.interactiveliterature_org.id
+  database_endpoint                 = module.shared_infrastructure.production_db_endpoint
+  add_security_headers_arn          = aws_lambda_function.addSecurityHeaders.qualified_arn
+
+  sentry = {
+    organization  = sentry_organization.neil.slug
+    team          = sentry_team.neil.slug
+    project_slug  = "rotator"
+    release_token = var.sentry_auth_token
+  }
+
+  secrets = {
+    OAUTH2_CLIENT_ID     = local.secrets["rotator_oauth2_client_id"]
+    OAUTH2_CLIENT_SECRET = local.secrets["rotator_oauth2_client_secret"]
+    TWILIO_AUTH_TOKEN    = local.secrets["rotator_twilio_auth_token"]
+    TWILIO_SID           = local.secrets["rotator_twilio_sid"]
+  }
+}
+
 module "game_wrap_production" {
   source = "./modules/game_wrap"
 

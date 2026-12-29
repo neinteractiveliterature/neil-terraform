@@ -1651,3 +1651,73 @@ moved {
   from = module.gamewrap_sst_github_deployment
   to   = module.game_wrap_production.module.gamewrap_sst_github_deployment
 }
+
+moved {
+  from = aws_iam_role_policy.rotator_deploy_sst_resources
+  to   = module.rotator_production.aws_iam_role_policy.rotator_deploy_sst_resources
+}
+
+moved {
+  from = aws_ssm_parameter.rotator_better_auth_secret
+  to   = module.rotator_production.aws_ssm_parameter.rotator_better_auth_secret
+}
+
+moved {
+  from = aws_ssm_parameter.rotator_database_url
+  to   = module.rotator_production.aws_ssm_parameter.rotator_database_url
+}
+
+moved {
+  from = aws_ssm_parameter.rotator_sentry_dsn
+  to   = module.rotator_production.aws_ssm_parameter.rotator_sentry_dsn
+}
+
+moved {
+  from = aws_ssm_parameter.rotator_copied_secret
+  to   = module.rotator_production.aws_ssm_parameter.rotator_secret
+}
+
+moved {
+  from = github_actions_secret.rotator_sentry_auth_token
+  to   = module.rotator_production.github_actions_secret.rotator_sentry_auth_token
+}
+
+moved {
+  from = github_actions_secret.rotator_sentry_org
+  to   = module.rotator_production.github_actions_secret.rotator_sentry_org
+}
+
+moved {
+  from = github_actions_secret.rotator_sentry_project
+  to   = module.rotator_production.github_actions_secret.rotator_sentry_project
+}
+
+moved {
+  from = github_repository.rotator
+  to   = module.rotator_production.github_repository.rotator
+}
+
+moved {
+  from = github_repository_vulnerability_alerts.rotator
+  to   = module.rotator_production.github_repository_vulnerability_alerts.rotator
+}
+
+moved {
+  from = sentry_project.rotator
+  to   = module.rotator_production.sentry_project.rotator
+}
+
+moved {
+  from = module.rotator_better_auth_secret
+  to   = module.rotator_production.module.rotator_better_auth_secret
+}
+
+moved {
+  from = module.rotator_database
+  to   = module.rotator_production.module.rotator_database
+}
+
+moved {
+  from = module.rotator_sst_github_deployment
+  to   = module.rotator_production.module.rotator_sst_github_deployment
+}

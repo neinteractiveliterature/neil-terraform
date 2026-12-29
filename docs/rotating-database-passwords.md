@@ -11,7 +11,7 @@ fail until the app has the new one. Each of these databases therefore has two in
 The module's `password_version` picks the one the app is given: a for odd numbers, b for even ones. Raising it by one
 gives the other role a new password and moves the app to it, while the password it was using keeps working.
 
-Set it in the app's `postgres_database` module call. Listmonk's, Larp Library's and the website's calls are inside their own modules.
+Set it in the app's `postgres_database` module call. Listmonk's, Larp Library's, Rotator's and the website's calls are inside their own modules.
 Intercode signs in with IAM auth, so it has nothing to rotate.
 
 ## Rotating

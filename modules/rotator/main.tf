@@ -1,3 +1,23 @@
+terraform {
+  required_providers {
+    aws = {
+      source = "hashicorp/aws"
+    }
+    cloudflare = {
+      source = "cloudflare/cloudflare"
+    }
+    github = {
+      source = "integrations/github"
+    }
+    sentry = {
+      source = "jianyuan/sentry"
+    }
+  }
+}
+
+data "aws_region" "current" {}
+data "aws_caller_identity" "current" {}
+
 resource "github_repository" "rotator" {
   name                   = "rotator"
   has_issues             = true
@@ -12,26 +32,26 @@ resource "github_repository_vulnerability_alerts" "rotator" {
 }
 
 module "rotator_sst_github_deployment" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=${var.neil_modules_ref}"
 
   app_name              = "rotator"
-  cloudflare_account_id = cloudflare_account.neil.id
+  cloudflare_account_id = var.cloudflare_account_id
   github_repository = {
     name      = github_repository.rotator.name
     full_name = github_repository.rotator.full_name
   }
-  oidc_provider_arn         = module.github-oidc.oidc_provider_arn
-  writable_cloudflare_zones = [module.managed_domains.interactiveliterature_org.id]
+  oidc_provider_arn         = var.github_oidc_provider_arn
+  writable_cloudflare_zones = [var.interactiveliterature_org_zone_id]
   # Rotator sends through the SES API with its functions' roles
   create_smtp_user = false
 }
 
 resource "sentry_project" "rotator" {
-  organization = sentry_organization.neil.slug
+  organization = var.sentry.organization
 
-  teams = [sentry_team.neil.slug]
+  teams = [var.sentry.team]
   name  = "Rotator"
-  slug  = "rotator"
+  slug  = var.sentry.project_slug
 
   platform = "javascript-react-router"
 }
@@ -39,7 +59,7 @@ resource "sentry_project" "rotator" {
 resource "github_actions_secret" "rotator_sentry_org" {
   repository  = github_repository.rotator.name
   secret_name = "SENTRY_ORG"
-  value       = sentry_organization.neil.slug
+  value       = var.sentry.organization
 }
 
 resource "github_actions_secret" "rotator_sentry_project" {
@@ -51,7 +71,7 @@ resource "github_actions_secret" "rotator_sentry_project" {
 resource "github_actions_secret" "rotator_sentry_auth_token" {
   repository  = github_repository.rotator.name
   secret_name = "SENTRY_AUTH_TOKEN"
-  value       = var.sentry_auth_token
+  value       = var.sentry.release_token
 }
 
 # The sst_github_deployment module's policy has no SQS, SNS, CloudWatch or IAM role actions, and its Lambda statement
@@ -261,7 +281,7 @@ resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
 # secret_versions (say [2, 1]), apply, and deploy Rotator. The old secret is accepted for 7 more days, long enough for
 # every session cookie signed with it to have been re-signed or to have expired.
 module "rotator_better_auth_secret" {
-  source = "./modules/versioned_secret"
+  source = "../versioned_secret"
 
   secret_versions = [1]
 }
@@ -276,24 +296,16 @@ resource "aws_ssm_parameter" "rotator_better_auth_secret" {
   })
 }
 
-# The rest of Rotator's production secrets, which its deploy reads from SSM (its sst.config.ts). These values come from
-# elsewhere (Twilio and Intercode), so each is set by hand as /neil-terraform/rotator_<name, lowercase> and
-# copied from there. To change one, change that parameter, apply, and deploy Rotator.
-resource "aws_ssm_parameter" "rotator_copied_secret" {
-  for_each = toset([
-    "OAUTH2_CLIENT_ID",
-    "OAUTH2_CLIENT_SECRET",
-    "TWILIO_AUTH_TOKEN",
-    "TWILIO_SID",
-  ])
+resource "aws_ssm_parameter" "rotator_secret" {
+  for_each = var.secrets
 
   name  = "/rotator/production/${each.key}"
   type  = "SecureString"
-  value = local.secrets["rotator_${lower(each.key)}"]
+  value = each.value
 }
 
 data "sentry_key" "rotator" {
-  organization = sentry_organization.neil.slug
+  organization = var.sentry.organization
   project      = sentry_project.rotator.slug
   first        = true
 }
@@ -306,21 +318,15 @@ resource "aws_ssm_parameter" "rotator_sentry_dsn" {
 
 # To rotate the password Rotator connects with, follow docs/rotating-database-passwords.md.
 module "rotator_database" {
-  source = "./modules/postgres_database"
+  source = "../postgres_database"
 
   name = "rotator_production"
   # CREATE is for the drizzle migrator, which runs CREATE SCHEMA IF NOT EXISTS "drizzle" on every deploy
   privileges = ["CONNECT", "CREATE", "TEMPORARY"]
 }
 
-# The parameter was one of the copied secrets above until its value was generated here
-moved {
-  from = aws_ssm_parameter.rotator_copied_secret["DATABASE_URL"]
-  to   = aws_ssm_parameter.rotator_database_url
-}
-
 resource "aws_ssm_parameter" "rotator_database_url" {
   name  = "/rotator/production/DATABASE_URL"
   type  = "SecureString"
-  value = "postgres://${module.rotator_database.role_name}:${module.rotator_database.password}@${module.shared_infrastructure.production_db_endpoint}/${module.rotator_database.name}?sslrootcert=rds-global-bundle.pem"
+  value = "postgres://${module.rotator_database.role_name}:${module.rotator_database.password}@${var.database_endpoint}/${module.rotator_database.name}?sslrootcert=rds-global-bundle.pem"
 }
