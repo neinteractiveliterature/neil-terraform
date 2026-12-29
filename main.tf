@@ -113,3 +113,14 @@ module "listmonk_production" {
   db_name                    = "listmonk_production"
   db_user                    = "listmonk_production"
 }
+
+# Set as SST secrets on the website by hand
+output "www_interactiveliterature_org_production_database_url" {
+  sensitive = true
+  value     = module.neil_website_production.www_interactiveliterature_org_production_database_url
+}
+
+output "www_interactiveliterature_org_smtp_url" {
+  sensitive = true
+  value     = module.neil_website_production.www_interactiveliterature_org_smtp_url
+}
