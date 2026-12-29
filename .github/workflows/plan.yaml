@@ -9,7 +9,7 @@ on:
     paths:
       - "**.tf"
       - .terraform.lock.hcl
-      - lambda/**
+      - "**/lambda/**"
       - scripts/plan-*
       - .github/workflows/plan.yaml
 
