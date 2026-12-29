@@ -103,9 +103,9 @@ resource "aws_ecs_task_definition" "intercode" {
       { name = name, value = value }
     ]
     secrets = [
-      for index, name in data.aws_ssm_parameters_by_path.intercode.names :
-      { name = basename(name), valueFrom = data.aws_ssm_parameters_by_path.intercode.arns[index] }
-      if !contains(var.service.omitted_parameters, basename(name))
+      for name, arn in merge(module.intercode_aws_resources.ssm_parameter_arns, var.service.extra_secret_arns) :
+      { name = name, valueFrom = arn }
+      if !contains(var.service.omitted_parameters, name)
     ]
     logConfiguration = {
       logDriver = "awslogs"

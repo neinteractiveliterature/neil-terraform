@@ -25,8 +25,6 @@ variable "iam_name_prefix" {
   type        = string
 }
 
-# Every parameter under this path becomes an environment variable of the same name, except the ones left out below.
-# A parameter added later reaches the app at the next apply.
 variable "ssm_path" {
   description = "The prefix to use for the SSM variables that set Intercode's environment variables."
   type        = string
@@ -139,6 +137,9 @@ variable "service" {
     image              = optional(string, "ghcr.io/neinteractiveliterature/intercode:latest")
     extra_environment  = optional(map(string), {})
     omitted_parameters = optional(list(string), [])
+    # SSM parameters that other modules manage, as a map of environment variable name to ARN. The app gets these and the
+    # ones this module manages, less those omitted. Any other parameter under ssm_path doesn't reach it.
+    extra_secret_arns = optional(map(string), {})
   })
 }
 

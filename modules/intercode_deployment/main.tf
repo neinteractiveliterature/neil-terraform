@@ -102,10 +102,6 @@ locals {
   })
 }
 
-data "aws_ssm_parameters_by_path" "intercode" {
-  path = var.ssm_path
-}
-
 resource "aws_cloudwatch_log_group" "intercode_ecs" {
   name              = "/ecs/${var.name}"
   retention_in_days = 30

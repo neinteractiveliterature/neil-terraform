@@ -132,6 +132,10 @@ module "intercode_production" {
     # Lets the app's autoscaler set how many tasks each service runs
     autoscaling = true
     # Tasks read their SSM parameters when they start, so replace them when a module changes one
+    extra_secret_arns = merge(
+      module.intercode_sentry.ssm_parameter_arns,
+      module.forwardemail_receiving.ssm_parameter_arns,
+    )
     triggers = {
       sentry_version       = module.intercode_sentry.ssm_parameters_version
       forwardemail_version = module.forwardemail_receiving.ssm_parameters_version

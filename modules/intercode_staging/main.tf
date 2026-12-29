@@ -72,13 +72,6 @@ module "sentry" {
 # Services
 # ---------------------------------------------------------------------------
 
-# Holds back reading the parameters until they exist, the first time
-resource "terraform_data" "ssm_path" {
-  input = "/${local.name}"
-
-  depends_on = [module.sentry]
-}
-
 module "deployment" {
   source = "../intercode_deployment"
 
@@ -90,7 +83,7 @@ module "deployment" {
 
   name                     = local.name
   iam_name_prefix          = "intercode-staging-ecs"
-  ssm_path                 = terraform_data.ssm_path.output
+  ssm_path                 = "/${local.name}"
   alarm_email_destinations = var.alarm_email_destinations
 
   uploads = {
@@ -136,9 +129,10 @@ module "deployment" {
 
   service = {
     # Nothing runs until the database has been loaded and scrubbed; then set the counts with "aws ecs update-service"
-    web_count    = 0
-    worker_count = 0
-    autoscaling  = true
+    web_count         = 0
+    worker_count      = 0
+    autoscaling       = true
+    extra_secret_arns = module.sentry.ssm_parameter_arns
     triggers = {
       sentry_version = module.sentry.ssm_parameters_version
     }
