@@ -38,19 +38,21 @@ variable "cloudwatch_log_group" {
 }
 
 variable "alarm_email_destinations" {
-  type = list(string)
+  description = "The email addresses to send alarms to."
+  type        = list(string)
 }
 
 variable "add_security_headers_arn" {
   type = string
 }
 
-variable "cloudflare_account_id" {
-  type = string
-}
-
-variable "turnstile_domains" {
-  type = list(string)
+variable "turnstile" {
+  type = object({
+    cloudflare_account_id = string
+    domains               = list(string)
+  })
+  nullable = true
+  default  = null
 }
 
 variable "cluster" {

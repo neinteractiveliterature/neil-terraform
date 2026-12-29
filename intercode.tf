@@ -57,22 +57,25 @@ data "sentry_organization_integration" "slack" {
 module "intercode_production" {
   source = "./modules/intercode_deployment"
 
-  name                  = "intercode_production"
-  intercode_host        = "www.neilhosting.net"
-  intercode_ref         = local.intercode_ref
-  neil_modules_ref      = local.neil_modules_ref
-  iam_name_prefix       = "intercode-ecs"
-  ssm_path              = "/intercode_production"
-  cloudwatch_log_group  = "intercode2_production"
-  cloudflare_account_id = cloudflare_account.neil.id
-  # Sign-in and sign-up all happen on one OIDC issuer host, whichever convention domain someone started on, so no other
-  # domain shows the widget. (A widget can only have 10 domains anyway.)
-  turnstile_domains        = toset(["neilhosting.net", "www.neilhosting.net"])
+  name                     = "intercode_production"
+  intercode_host           = "www.neilhosting.net"
+  intercode_ref            = local.intercode_ref
+  neil_modules_ref         = local.neil_modules_ref
+  iam_name_prefix          = "intercode-ecs"
+  ssm_path                 = "/intercode_production"
+  cloudwatch_log_group     = "intercode2_production"
   add_security_headers_arn = aws_lambda_function.addSecurityHeaders.qualified_arn
   alarm_email_destinations = toset([
     "natbudin@gmail.com"
   ])
   ses_configuration_set = module.intercode_ses_email_receiving.configuration_set_name
+
+  turnstile = {
+    cloudflare_account_id = cloudflare_account.neil.id
+    # Sign-in and sign-up all happen on one OIDC issuer host, whichever convention domain someone started on, so no other
+    # domain shows the widget. (A widget can only have 10 domains anyway.)
+    domains = toset(["neilhosting.net", "www.neilhosting.net"])
+  }
 
   uploads = {
     bucket_name        = "intercode2-production"

@@ -14,10 +14,10 @@ module "intercode_aws_resources" {
     connect_endpoint_secret = stripe_webhook_endpoint.intercode_connect[0].secret
   } : null
 
-  turnstile = {
-    secret_key = cloudflare_turnstile_widget.intercode.secret
-    site_key   = cloudflare_turnstile_widget.intercode.sitekey
-  }
+  turnstile = var.turnstile != null ? {
+    secret_key = cloudflare_turnstile_widget.intercode[0].secret
+    site_key   = cloudflare_turnstile_widget.intercode[0].sitekey
+  } : null
 
   twilio = var.twilio != null ? {
     account_sid = var.twilio.account_sid

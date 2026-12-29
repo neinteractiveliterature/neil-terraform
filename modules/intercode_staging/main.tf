@@ -87,8 +87,6 @@ module "deployment" {
   neil_modules_ref         = var.neil_modules_ref
   add_security_headers_arn = var.add_security_headers_arn
   cloudwatch_log_group     = local.name
-  cloudflare_account_id    = var.cloudflare_account_id
-  turnstile_domains        = ["www.staging.neilhosting.net"]
 
   name                     = local.name
   iam_name_prefix          = "intercode-staging-ecs"

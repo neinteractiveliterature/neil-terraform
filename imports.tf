@@ -630,3 +630,8 @@ moved {
   from = module.intercode_staging[0].postgresql_grant.public_revoke
   to   = module.intercode_staging[0].module.deployment.postgresql_grant.public_revoke
 }
+
+moved {
+  from = module.intercode_production.cloudflare_turnstile_widget.intercode
+  to   = module.intercode_production.cloudflare_turnstile_widget.intercode[0]
+}
