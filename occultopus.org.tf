@@ -1,6 +1,6 @@
 locals {
   occultopus_org_cnames = {
-    "*" = aws_lb.neil_production.dns_name
+    "*" = module.shared_infrastructure.production_lb_dns_name
   }
 }
 

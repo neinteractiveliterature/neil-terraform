@@ -82,15 +82,19 @@ resource "aws_lambda_function" "alarm_sms" {
 }
 
 resource "aws_lambda_permission" "alarm_sms" {
+  for_each = toset(var.sms_alarm_topic_arns)
+
   statement_id  = "AllowAlarmTopic"
   action        = "lambda:InvokeFunction"
   function_name = aws_lambda_function.alarm_sms.function_name
   principal     = "sns.amazonaws.com"
-  source_arn    = module.intercode_aws_resources.alarm_sns_topic_arn
+  source_arn    = each.key
 }
 
 resource "aws_sns_topic_subscription" "alarm_sms" {
-  topic_arn = module.intercode_aws_resources.alarm_sns_topic_arn
+  for_each = toset(var.sms_alarm_topic_arns)
+
+  topic_arn = each.key
   protocol  = "lambda"
   endpoint  = aws_lambda_function.alarm_sms.arn
 

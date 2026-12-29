@@ -376,5 +376,5 @@ moved {
 resource "aws_ssm_parameter" "rotator_database_url" {
   name  = "/rotator/production/DATABASE_URL"
   type  = "SecureString"
-  value = "postgres://${postgresql_role.rotator_production.name}:${random_password.rotator_production_db.result}@${aws_db_instance.neil_production.endpoint}/${postgresql_database.production["rotator_production"].name}?sslrootcert=rds-global-bundle.pem"
+  value = "postgres://${postgresql_role.rotator_production.name}:${random_password.rotator_production_db.result}@${module.shared_infrastructure.production_db_endpoint}/${postgresql_database.production["rotator_production"].name}?sslrootcert=rds-global-bundle.pem"
 }

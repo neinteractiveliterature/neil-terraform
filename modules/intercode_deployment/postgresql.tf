@@ -1,0 +1,75 @@
+# Lets the app's AWS identity (the IAM user and group that intercode_aws_resources creates) generate RDS IAM auth
+# tokens for its database login
+resource "aws_iam_group_policy" "intercode_production_rds_iam_auth" {
+  name  = "rds-iam-auth"
+  group = module.intercode_aws_resources.iam_group_name
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "RdsIamAuthConnect"
+        Effect   = "Allow"
+        Action   = "rds-db:connect"
+        Resource = "arn:aws:rds-db:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:dbuser:${var.db_resource_id}/${postgresql_role.db_user.name}"
+      }
+    ]
+  })
+}
+
+
+resource "random_password" "db_user" {
+  length  = 32
+  special = false
+}
+
+resource "postgresql_role" "db_user" {
+  name     = var.db_user
+  login    = true
+  password = random_password.db_user.result
+
+  connection_limit = var.db_connection_limit
+
+  # This role predates Terraform management; only take over login/password
+  # here and leave every other already-set attribute (connection_limit,
+  # roles, superuser, etc.) exactly as it is so import can't reset something
+  # unexpected on the live production role.
+  lifecycle {
+    ignore_changes = [
+      superuser,
+      create_database,
+      create_role,
+      replication,
+      bypass_row_level_security,
+      inherit,
+      connection_limit,
+      search_path,
+      valid_until,
+      statement_timeout,
+      roles,
+      skip_reassign_owned,
+      skip_drop_role,
+    ]
+  }
+}
+
+# Grants rds_iam to the database user, which makes AWS require an IAM
+# auth token for this role and immediately rejects its password (confirmed
+# via AWS docs — not gradual/coexisting, same as it was for neiladmin). Only
+# safe now that the app (pg-aws_rds_iam, deployed) generates its own tokens
+# instead of using a stored password for DATABASE_URL.
+resource "postgresql_grant_role" "db_user_rds_iam" {
+  role       = postgresql_role.db_user.name
+  grant_role = "rds_iam"
+}
+
+# Wraps the connection string in terraform_data so we can force it to wait
+# on the rds_iam grant above via depends_on — database_url itself doesn't
+# reference the grant's attributes, so without this, nothing would stop the
+# new token-based URL from reaching SSM before the grant that makes tokens
+# actually valid has landed.
+resource "terraform_data" "intercode_production_database_url" {
+  input = "postgres://${postgresql_role.db_user.name}@${var.db_endpoint}/${var.db_name}?sslrootcert=rds-global-bundle.pem&aws_rds_iam_auth_token_generator=default"
+
+  depends_on = [postgresql_grant_role.db_user_rds_iam]
+}

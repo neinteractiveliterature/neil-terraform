@@ -42,3 +42,551 @@ moved {
   from = github_workflow_repository_permissions.neil_terraform
   to   = module.infrastructure_repo.github_workflow_repository_permissions.this
 }
+
+# Shared infrastructure: VPC
+
+moved {
+  from = aws_vpc.main
+  to   = module.shared_infrastructure.aws_vpc.main
+}
+
+moved {
+  from = aws_internet_gateway.main
+  to   = module.shared_infrastructure.aws_internet_gateway.main
+}
+
+moved {
+  from = aws_route_table.internet_inbound
+  to   = module.shared_infrastructure.aws_route_table.internet_inbound
+}
+
+# Shared infrastructure: database
+
+moved {
+  from = aws_db_parameter_group.production_pg17
+  to   = module.shared_infrastructure.aws_db_parameter_group.production_pg17
+}
+
+moved {
+  from = aws_iam_role.rds_enhanced_monitoring
+  to   = module.shared_infrastructure.aws_iam_role.rds_enhanced_monitoring
+}
+
+moved {
+  from = aws_iam_role_policy_attachment.rds_enhanced_monitoring
+  to   = module.shared_infrastructure.aws_iam_role_policy_attachment.rds_enhanced_monitoring
+}
+
+moved {
+  from = aws_iam_role_policy_attachments_exclusive.rds_enhanced_monitoring
+  to   = module.shared_infrastructure.aws_iam_role_policy_attachments_exclusive.rds_enhanced_monitoring
+}
+
+moved {
+  from = aws_db_instance.neil_production
+  to   = module.shared_infrastructure.aws_db_instance.neil_production
+}
+
+moved {
+  from = aws_rds_reserved_instance.neil_production_2026
+  to   = module.shared_infrastructure.aws_rds_reserved_instance.neil_production_2026
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.neil_production_low_disk_space
+  to   = module.shared_infrastructure.aws_cloudwatch_metric_alarm.neil_production_low_disk_space
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.neil_production_high_read_latency
+  to   = module.shared_infrastructure.aws_cloudwatch_metric_alarm.neil_production_high_read_latency
+}
+
+# Shared infrastructure: alarm texts
+
+moved {
+  from = aws_ssm_parameter.alarm_sms_twilio_account_sid
+  to   = module.shared_infrastructure.aws_ssm_parameter.alarm_sms_twilio_account_sid
+}
+
+moved {
+  from = aws_ssm_parameter.alarm_sms_from
+  to   = module.shared_infrastructure.aws_ssm_parameter.alarm_sms_from
+}
+
+moved {
+  from = aws_cloudwatch_log_group.alarm_sms
+  to   = module.shared_infrastructure.aws_cloudwatch_log_group.alarm_sms
+}
+
+moved {
+  from = aws_iam_role.alarm_sms
+  to   = module.shared_infrastructure.aws_iam_role.alarm_sms
+}
+
+moved {
+  from = aws_iam_role_policy.alarm_sms
+  to   = module.shared_infrastructure.aws_iam_role_policy.alarm_sms
+}
+
+moved {
+  from = aws_lambda_function.alarm_sms
+  to   = module.shared_infrastructure.aws_lambda_function.alarm_sms
+}
+
+moved {
+  from = aws_lambda_permission.alarm_sms
+  to   = module.shared_infrastructure.aws_lambda_permission.alarm_sms["arn:aws:sns:us-east-1:689053117832:intercode_production-alarms"]
+}
+
+moved {
+  from = aws_sns_topic_subscription.alarm_sms
+  to   = module.shared_infrastructure.aws_sns_topic_subscription.alarm_sms["arn:aws:sns:us-east-1:689053117832:intercode_production-alarms"]
+}
+
+# Shared infrastructure: Twilio
+
+moved {
+  from = twilio_phone_number.neil_010
+  to   = module.shared_infrastructure.twilio_phone_number.neil_010
+}
+
+moved {
+  from = twilio_phone_number.safety
+  to   = module.shared_infrastructure.twilio_phone_number.safety
+}
+
+moved {
+  from = twilio_messaging_service.charity
+  to   = module.shared_infrastructure.twilio_messaging_service.charity
+}
+
+moved {
+  from = twilio_messaging_phone_number.charity
+  to   = module.shared_infrastructure.twilio_messaging_phone_number.charity
+}
+
+# Production ECS cluster and load balancer
+
+moved {
+  from = aws_security_group.alb
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_security_group.alb
+}
+
+moved {
+  from = aws_vpc_security_group_ingress_rule.alb
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_vpc_security_group_ingress_rule.alb
+}
+
+moved {
+  from = aws_vpc_security_group_egress_rule.alb
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_vpc_security_group_egress_rule.alb
+}
+
+moved {
+  from = aws_security_group.ecs_instance
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_security_group.ecs_instance
+}
+
+moved {
+  from = aws_vpc_security_group_ingress_rule.ecs_instance_from_alb
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_vpc_security_group_ingress_rule.ecs_instance_from_alb
+}
+
+moved {
+  from = aws_vpc_security_group_egress_rule.ecs_instance
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_vpc_security_group_egress_rule.ecs_instance
+}
+
+moved {
+  from = aws_iam_role.ecs_instance
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_iam_role.ecs_instance
+}
+
+moved {
+  from = aws_iam_role_policy_attachment.ecs_instance
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_iam_role_policy_attachment.ecs_instance
+}
+
+moved {
+  from = aws_iam_instance_profile.ecs_instance
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_iam_instance_profile.ecs_instance
+}
+
+moved {
+  from = aws_launch_template.ecs
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_launch_template.ecs
+}
+
+moved {
+  from = aws_autoscaling_group.ecs
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_autoscaling_group.ecs
+}
+
+moved {
+  from = aws_ecs_capacity_provider.ec2
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_ecs_capacity_provider.ec2
+}
+
+moved {
+  from = aws_lb_listener.http
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener.http[0]
+}
+
+moved {
+  from = aws_ecs_cluster.neil_production
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_ecs_cluster.this
+}
+
+moved {
+  from = aws_ecs_cluster_capacity_providers.neil_production
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_ecs_cluster_capacity_providers.this
+}
+
+moved {
+  from = aws_lb.neil_production
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb.this[0]
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.neil_production_ecs_surplus_cpu_charges
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_cloudwatch_metric_alarm.ecs_surplus_cpu_charges
+}
+
+# Intercode production: modules
+
+moved {
+  from = module.intercode_ecs_production
+  to   = module.intercode_production
+}
+
+moved {
+  from = module.intercode_aws_resources
+  to   = module.intercode_production.module.intercode_aws_resources
+}
+
+moved {
+  from = module.intercode_assets_bucket
+  to   = module.intercode_production.module.intercode_assets_bucket
+}
+
+moved {
+  from = module.assets_neilhosting_net_cloudfront
+  to   = module.intercode_production.module.intercode_assets_cloudfront
+}
+
+# Intercode production: resources
+
+moved {
+  from = aws_lb_target_group.intercode
+  to   = module.intercode_production.aws_lb_target_group.intercode
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.intercode_alb
+  to   = module.intercode_production.aws_cloudwatch_metric_alarm.intercode_alb
+}
+
+moved {
+  from = aws_cloudwatch_metric_alarm.intercode_slow_responses
+  to   = module.intercode_production.aws_cloudwatch_metric_alarm.intercode_slow_responses[0]
+}
+
+moved {
+  from = aws_acm_certificate.intercode_managed
+  to   = module.intercode_production.aws_acm_certificate.intercode_managed
+}
+
+moved {
+  from = cloudflare_dns_record.intercode_certificate_validation
+  to   = module.intercode_production.cloudflare_dns_record.intercode_certificate_validation
+}
+
+moved {
+  from = aws_acm_certificate_validation.intercode_managed
+  to   = module.intercode_production.aws_acm_certificate_validation.intercode_managed
+}
+
+moved {
+  from = aws_acm_certificate.intercode_external
+  to   = module.intercode_production.aws_acm_certificate.intercode_external
+}
+
+moved {
+  from = aws_iam_role.intercode_ecs_deploy
+  to   = module.intercode_production.aws_iam_role.intercode_ecs_deploy
+}
+
+moved {
+  from = aws_iam_role_policy.intercode_ecs_deploy
+  to   = module.intercode_production.aws_iam_role_policy.intercode_ecs_deploy
+}
+
+moved {
+  from = github_actions_variable.intercode_ecs_deploy_role_arn
+  to   = module.intercode_production.github_actions_variable.intercode_ecs_deploy_role_arn[0]
+}
+
+moved {
+  from = github_actions_variable.intercode_ecs_run_release_task
+  to   = module.intercode_production.github_actions_variable.intercode_ecs_run_release_task[0]
+}
+
+moved {
+  from = github_actions_variable.intercode_assets_bucket
+  to   = module.intercode_production.github_actions_variable.intercode_assets_bucket[0]
+}
+
+moved {
+  from = github_actions_variable.intercode_assets_upload_role_arn
+  to   = module.intercode_production.github_actions_variable.intercode_assets_upload_role_arn[0]
+}
+
+moved {
+  from = github_actions_variable.intercode_assets_host
+  to   = module.intercode_production.github_actions_variable.intercode_assets_host[0]
+}
+
+moved {
+  from = aws_cloudfront_response_headers_policy.intercode_assets_cors
+  to   = module.intercode_production.aws_cloudfront_response_headers_policy.intercode_assets_cors
+}
+
+moved {
+  from = cloudflare_turnstile_widget.intercode
+  to   = module.intercode_production.cloudflare_turnstile_widget.intercode
+}
+
+moved {
+  from = stripe_webhook_endpoint.intercode_connect
+  to   = module.intercode_production.stripe_webhook_endpoint.intercode_connect[0]
+}
+
+moved {
+  from = aws_iam_group_policy.intercode_production_rds_iam_auth
+  to   = module.intercode_production.aws_iam_group_policy.intercode_production_rds_iam_auth
+}
+
+moved {
+  from = terraform_data.intercode_production_database_url
+  to   = module.intercode_production.terraform_data.intercode_production_database_url
+}
+
+moved {
+  from = cloudflare_dns_record.assets_neilhosting_net
+  to   = module.intercode_production.cloudflare_dns_record.assets
+}
+
+moved {
+  from = random_password.intercode_production_db
+  to   = module.intercode_production.random_password.db_user
+}
+
+moved {
+  from = postgresql_role.intercode_production
+  to   = module.intercode_production.postgresql_role.db_user
+}
+
+moved {
+  from = postgresql_grant_role.intercode_production_rds_iam
+  to   = module.intercode_production.postgresql_grant_role.db_user_rds_iam
+}
+
+moved {
+  from = aws_cloudwatch_event_rule.intercode_production_ssm_manual_edit
+  to   = module.intercode_production.aws_cloudwatch_event_rule.ssm_manual_edit
+}
+
+moved {
+  from = aws_cloudwatch_event_target.intercode_production_ssm_manual_edit
+  to   = module.intercode_production.aws_cloudwatch_event_target.ssm_manual_edit
+}
+
+moved {
+  from = aws_sns_topic.intercode_production_ssm_manual_edit
+  to   = module.intercode_production.aws_sns_topic.ssm_manual_edit
+}
+
+moved {
+  from = aws_sns_topic_policy.intercode_production_ssm_manual_edit
+  to   = module.intercode_production.aws_sns_topic_policy.ssm_manual_edit
+}
+
+moved {
+  from = aws_sns_topic_subscription.intercode_production_ssm_manual_edit
+  to   = module.intercode_production.aws_sns_topic_subscription.ssm_manual_edit
+}
+
+# HTTPS listener, now owned by the cluster
+
+moved {
+  from = aws_lb_listener.https
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener.https[0]
+}
+
+moved {
+  from = aws_lb_listener_certificate.intercode["*.beconlarp.com"]
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener_certificate.this["*.beconlarp.com"]
+}
+
+moved {
+  from = aws_lb_listener_certificate.intercode["*.festivalofthelarps.com"]
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener_certificate.this["*.festivalofthelarps.com"]
+}
+
+moved {
+  from = aws_lb_listener_certificate.intercode["*.tapestrieslarp.org"]
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener_certificate.this["*.tapestrieslarp.org"]
+}
+
+moved {
+  from = aws_lb_listener_certificate.intercode["5pi-con.natbudin.com"]
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener_certificate.this["5pi-con.natbudin.com"]
+}
+
+moved {
+  from = aws_lb_listener_certificate.intercode["concentral.net"]
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener_certificate.this["concentral.net"]
+}
+
+moved {
+  from = aws_lb_listener_certificate.intercode["extraconlarp.org"]
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener_certificate.this["extraconlarp.org"]
+}
+
+moved {
+  from = aws_lb_listener_certificate.intercode["interactiveliterature.org"]
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener_certificate.this["interactiveliterature.org"]
+}
+
+moved {
+  from = aws_lb_listener_certificate.intercode["interconlarp.org"]
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener_certificate.this["interconlarp.org"]
+}
+
+moved {
+  from = aws_lb_listener_certificate.intercode["occultopus.org"]
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener_certificate.this["occultopus.org"]
+}
+
+moved {
+  from = aws_lb_listener_certificate.intercode["signups.greaterbostonlarpsociety.org"]
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener_certificate.this["signups.greaterbostonlarpsociety.org"]
+}
+
+moved {
+  from = aws_lb_listener_certificate.intercode["thepitch.aegames.org"]
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener_certificate.this["thepitch.aegames.org"]
+}
+
+moved {
+  from = module.listmonk_production.aws_lb_listener_rule.listmonk
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_lb_listener_rule.this["listmonk"]
+}
+
+# Intercode's CPU credit alarm, now owned by the cluster
+
+moved {
+  from = aws_cloudwatch_metric_alarm.ecs_cpu_surplus_charged
+  to   = module.shared_infrastructure.module.production_ecs_cluster.aws_cloudwatch_metric_alarm.ecs_cpu_credits_billed
+}
+
+# Staging ECS cluster
+
+moved {
+  from = module.intercode_staging[0].aws_ecs_cluster.staging
+  to   = module.intercode_staging[0].module.staging_ecs_cluster.aws_ecs_cluster.this
+}
+
+moved {
+  from = module.intercode_staging[0].aws_launch_template.staging
+  to   = module.intercode_staging[0].module.staging_ecs_cluster.aws_launch_template.ecs
+}
+
+moved {
+  from = module.intercode_staging[0].aws_autoscaling_group.staging
+  to   = module.intercode_staging[0].module.staging_ecs_cluster.aws_autoscaling_group.ecs
+}
+
+moved {
+  from = module.intercode_staging[0].aws_ecs_capacity_provider.staging
+  to   = module.intercode_staging[0].module.staging_ecs_cluster.aws_ecs_capacity_provider.ec2
+}
+
+moved {
+  from = module.intercode_staging[0].aws_ecs_cluster_capacity_providers.staging
+  to   = module.intercode_staging[0].module.staging_ecs_cluster.aws_ecs_cluster_capacity_providers.this
+}
+
+# Staging services and target group
+
+moved {
+  from = module.intercode_staging[0].module.ecs
+  to   = module.intercode_staging[0].module.deployment
+}
+
+moved {
+  from = module.intercode_staging[0].aws_lb_target_group.staging
+  to   = module.intercode_staging[0].module.deployment.aws_lb_target_group.intercode
+}
+
+# Uploads distribution, now part of the deployment module
+moved {
+  from = cloudflare_dns_record.uploads_neilhosting_net
+  to   = module.intercode_production.cloudflare_dns_record.uploads_neilhosting_net
+}
+
+moved {
+  from = module.uploads_neilhosting_net_cloudfront
+  to   = module.intercode_production.module.uploads_neilhosting_net_cloudfront
+}
+
+# Staging's AWS resources, now created by the deployment module
+moved {
+  from = module.intercode_staging[0].module.aws_resources
+  to   = module.intercode_staging[0].module.deployment.module.intercode_aws_resources
+}
+
+# Staging's database login, now created by the deployment module
+
+moved {
+  from = module.intercode_staging[0].random_password.db
+  to   = module.intercode_staging[0].module.deployment.random_password.db_user
+}
+
+moved {
+  from = module.intercode_staging[0].postgresql_role.staging
+  to   = module.intercode_staging[0].module.deployment.postgresql_role.db_user
+}
+
+moved {
+  from = module.intercode_staging[0].postgresql_grant_role.staging_rds_iam
+  to   = module.intercode_staging[0].module.deployment.postgresql_grant_role.db_user_rds_iam
+}
+
+moved {
+  from = module.intercode_staging[0].terraform_data.database_url
+  to   = module.intercode_staging[0].module.deployment.terraform_data.intercode_production_database_url
+}
+
+moved {
+  from = module.intercode_staging[0].aws_iam_group_policy.rds_iam_auth
+  to   = module.intercode_staging[0].module.deployment.aws_iam_group_policy.intercode_production_rds_iam_auth
+}
+
+# Staging's certificate, now issued by the deployment module
+
+moved {
+  from = module.intercode_staging[0].aws_acm_certificate.staging
+  to   = module.intercode_staging[0].module.deployment.aws_acm_certificate.intercode_managed["staging.neilhosting.net"]
+}
+
+moved {
+  from = module.intercode_staging[0].aws_acm_certificate_validation.staging
+  to   = module.intercode_staging[0].module.deployment.aws_acm_certificate_validation.intercode_managed["staging.neilhosting.net"]
+}
+
+moved {
+  from = module.intercode_staging[0].cloudflare_dns_record.staging_certificate_validation
+  to   = module.intercode_staging[0].module.deployment.cloudflare_dns_record.intercode_certificate_validation["*.staging.neilhosting.net"]
+}

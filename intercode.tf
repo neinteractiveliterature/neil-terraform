@@ -16,10 +16,6 @@ locals {
     "*.interconlarp.org"
   ])
 
-  intercode_production_alarm_email_destinations = toset([
-    "natbudin@gmail.com"
-  ])
-
   # Auth (sign-up included) now happens on a single OIDC issuer host
   # regardless of which convention domain the user started on -- other
   # domains never actually render the Turnstile widget, so they don't need
@@ -28,147 +24,7 @@ locals {
   intercode_turnstile_domains = toset(["neilhosting.net", "www.neilhosting.net"])
 }
 
-resource "cloudflare_turnstile_widget" "intercode" {
-  account_id = cloudflare_account.neil.id
-  name       = "intercode_production"
-  domains    = local.intercode_turnstile_domains
-  mode       = "managed"
-}
 
-resource "random_password" "intercode_production_db" {
-  length  = 32
-  special = false
-}
-
-import {
-  to = postgresql_role.intercode_production
-  id = "intercode_production"
-}
-
-resource "postgresql_role" "intercode_production" {
-  name     = "intercode_production"
-  login    = true
-  password = random_password.intercode_production_db.result
-
-  # This role predates Terraform management; only take over login/password
-  # here and leave every other already-set attribute (connection_limit,
-  # roles, superuser, etc.) exactly as it is so import can't reset something
-  # unexpected on the live production role.
-  lifecycle {
-    ignore_changes = [
-      superuser,
-      create_database,
-      create_role,
-      replication,
-      bypass_row_level_security,
-      inherit,
-      connection_limit,
-      search_path,
-      valid_until,
-      statement_timeout,
-      roles,
-      skip_reassign_owned,
-      skip_drop_role,
-    ]
-  }
-}
-
-# Grants rds_iam to intercode_production, which makes AWS require an IAM
-# auth token for this role and immediately rejects its password (confirmed
-# via AWS docs — not gradual/coexisting, same as it was for neiladmin). Only
-# safe now that the app (pg-aws_rds_iam, deployed) generates its own tokens
-# instead of using a stored password for DATABASE_URL.
-resource "postgresql_grant_role" "intercode_production_rds_iam" {
-  role       = postgresql_role.intercode_production.name
-  grant_role = "rds_iam"
-}
-
-# Wraps the connection string in terraform_data so we can force it to wait
-# on the rds_iam grant above via depends_on — database_url itself doesn't
-# reference the grant's attributes, so without this, nothing would stop the
-# new token-based URL from reaching SSM before the grant that makes tokens
-# actually valid has landed.
-resource "terraform_data" "intercode_production_database_url" {
-  input = "postgres://${postgresql_role.intercode_production.name}@${aws_db_instance.neil_production.endpoint}/${postgresql_database.production["intercode_production"].name}?sslrootcert=rds-global-bundle.pem&aws_rds_iam_auth_token_generator=default"
-
-  depends_on = [postgresql_grant_role.intercode_production_rds_iam]
-}
-
-# Replaces the old Connect webhook endpoint (whose secret was a plain
-# tfvar) with one Terraform can generate and rotate itself: creating a new
-# stripe_webhook_endpoint gets a fresh secret directly from Stripe, and the
-# old endpoint (whatever's currently configured for this URL/events in the
-# Stripe dashboard) can be deleted by hand once this one's confirmed working
-# — Stripe's API has no in-place secret rotation, only new-endpoint-new-secret.
-resource "stripe_webhook_endpoint" "intercode_connect" {
-  url = "https://www.neilhosting.net/stripe_webhook/connect"
-  enabled_events = [
-    "account.application.authorized",
-    "account.application.deauthorized",
-    "account.updated",
-  ]
-  connect     = true
-  description = "intercode_production Connect webhook (Terraform-managed)"
-}
-
-module "intercode_aws_resources" {
-  source = "https://github.com/neinteractiveliterature/intercode/archive/${local.intercode_ref}.tar.gz//intercode-${local.intercode_ref}/terraform/modules/intercode_aws_resources"
-
-  name                     = "intercode_production"
-  s3_bucket_name           = "intercode2-production"
-  alarm_email_destinations = local.intercode_production_alarm_email_destinations
-  database_url             = terraform_data.intercode_production_database_url.output
-  default_currency         = "USD"
-  ses_configuration_set    = module.intercode_ses_email_receiving.configuration_set_name
-
-  stripe = {
-    secret_key              = local.secrets["intercode_stripe_secret_key"]
-    publishable_key         = local.secrets["intercode_stripe_publishable_key"]
-    connect_endpoint_secret = stripe_webhook_endpoint.intercode_connect.secret
-  }
-
-  turnstile = {
-    secret_key = cloudflare_turnstile_widget.intercode.secret
-    site_key   = cloudflare_turnstile_widget.intercode.sitekey
-  }
-
-  twilio = {
-    account_sid = local.secrets["intercode_twilio_account_sid"]
-    auth_token  = local.secrets["intercode_twilio_auth_token"]
-    sms_number  = "+14156345010"
-  }
-
-  assets_host          = local.intercode_assets_host
-  uploads_host         = "https://uploads.neilhosting.net"
-  cloudwatch_log_group = "intercode2_production"
-  intercode_host       = "www.neilhosting.net"
-
-  autoscale = {
-    min_instances = 2
-    max_instances = 10
-  }
-}
-
-# Lets the app's existing AWS identity (the IAM user/group above) generate
-# RDS IAM auth tokens for intercode_production once pg-aws_rds_iam is wired
-# up app-side. Purely additive/permissions-granting on its own — safe ahead
-# of actually switching database_url over, unlike the rds_iam grant itself.
-resource "aws_iam_group_policy" "intercode_production_rds_iam_auth" {
-  name  = "rds-iam-auth"
-  group = module.intercode_aws_resources.iam_group_name
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid      = "RdsIamAuthConnect"
-        Effect   = "Allow"
-        Action   = "rds-db:connect"
-        Resource = "arn:aws:rds-db:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:dbuser:${aws_db_instance.neil_production.resource_id}/${postgresql_role.intercode_production.name}"
-      }
-    ]
-  })
-}
 
 module "intercode_sentry" {
   source = "https://github.com/neinteractiveliterature/intercode/archive/${local.intercode_ref}.tar.gz//intercode-${local.intercode_ref}/terraform/modules/sentry"
@@ -179,60 +35,6 @@ module "intercode_sentry" {
   release_token        = local.secrets["intercode_sentry_release_token"]
   traces_sample_rate   = "1.0"
   profiles_sample_rate = "1.0"
-}
-
-# aws_iam_group_policy.intercode2_production: replaced by two separate module policies
-# (intercode_aws_resources base policy + ses_email_receiving inbox policy)
-
-resource "cloudflare_dns_record" "uploads_neilhosting_net" {
-  zone_id = cloudflare_zone.neilhosting_net.id
-  name    = "uploads.neilhosting.net"
-  type    = "CNAME"
-  content = module.uploads_neilhosting_net_cloudfront.cloudfront_distribution.domain_name
-  ttl     = 1
-}
-
-module "uploads_neilhosting_net_cloudfront" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${local.neil_modules_ref}"
-
-  domain_name              = "uploads.neilhosting.net"
-  origin_id                = "intercode"
-  origin_domain_name       = "www.neilhosting.net"
-  origin_protocol_policy   = "https-only"
-  add_security_headers_arn = aws_lambda_function.addSecurityHeaders.qualified_arn
-  zone_id                  = cloudflare_zone.neilhosting_net.id
-  compress                 = true
-}
-
-resource "cloudflare_dns_record" "assets_neilhosting_net" {
-  zone_id = cloudflare_zone.neilhosting_net.id
-  name    = local.intercode_assets_host
-  type    = "CNAME"
-  content = module.assets_neilhosting_net_cloudfront.cloudfront_distribution.domain_name
-  ttl     = 1
-}
-
-module "assets_neilhosting_net_cloudfront" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${local.neil_modules_ref}"
-
-  domain_name = local.intercode_assets_host
-  origin_id   = "intercode"
-
-  # Served from the assets bucket (intercode_assets_bucket.tf), which keeps previous releases' files, rather than from
-  # Rails on Fly (origin_domain_name = "www.neilhosting.net", origin_protocol_policy = "https-only"). To roll back, restore
-  # those two and remove the next four lines (default_root_object stays harmless).
-  origin_domain_name         = module.intercode_assets_bucket.bucket_regional_domain_name
-  origin_access_control_id   = module.intercode_assets_bucket.origin_access_control_id
-  origin_request_policy_id   = "88a5eaf4-2fd4-4709-b370-b4c650ea3fcf" # Managed-CORS-S3Origin
-  response_headers_policy_id = aws_cloudfront_response_headers_policy.intercode_assets_cors.id
-
-  # CloudFront can list the bucket (so that a missing file is a 404, not a 403), and a request for the bucket root is a
-  # listing. A root object that doesn't exist makes "/" a 404 instead.
-  default_root_object = "index.html"
-
-  add_security_headers_arn = aws_lambda_function.addSecurityHeaders.qualified_arn
-  zone_id                  = cloudflare_zone.neilhosting_net.id
-  compress                 = true
 }
 
 resource "github_repository" "intercode" {
@@ -278,4 +80,143 @@ data "sentry_organization_integration" "slack" {
   organization = sentry_organization.neil.slug
   provider_key = "slack"
   name         = "NEIL" # update to match your Slack workspace name in Sentry
+}
+
+module "intercode_production" {
+  source = "./modules/intercode_deployment"
+
+  name                      = "intercode_production"
+  intercode_host            = "www.neilhosting.net"
+  intercode_ref             = local.intercode_ref
+  neil_modules_ref          = local.neil_modules_ref
+  assets_cloudflare_zone_id = cloudflare_zone.neilhosting_net.id
+  github_oidc_provider_arn  = module.github-oidc.oidc_provider_arn
+  assets_bucket_name        = "intercode2-production-assets"
+  assets_host               = "assets.neilhosting.net"
+  github_repo_name          = github_repository.intercode.name
+  github_repo_full_name     = github_repository.intercode.full_name
+  github_variables_enabled  = true
+  iam_name_prefix           = "intercode-ecs"
+  vpc_id                    = module.shared_infrastructure.vpc_id
+  cluster_id                = module.shared_infrastructure.production_ecs_cluster_id
+  cluster_name              = module.shared_infrastructure.production_ecs_cluster_name
+  capacity_provider_name    = module.shared_infrastructure.ecs_capacity_provider_name
+  ssm_path                  = "/intercode_production"
+  db_name                   = "intercode_production"
+  db_user                   = "intercode_production"
+  cloudwatch_log_group      = "intercode2_production"
+  db_resource_id            = module.shared_infrastructure.production_db_resource_id
+  db_endpoint               = module.shared_infrastructure.production_db_endpoint
+  cloudflare_account_id     = cloudflare_account.neil.id
+  turnstile_domains         = toset(["neilhosting.net", "www.neilhosting.net"])
+  add_security_headers_arn  = aws_lambda_function.addSecurityHeaders.qualified_arn
+  alarm_email_destinations = toset([
+    "natbudin@gmail.com"
+  ])
+  ses_configuration_set = module.intercode_ses_email_receiving.configuration_set_name
+
+  # Lets the app's autoscaler set how many tasks each service runs
+  autoscaling = true
+
+  # Task counts the services are created with. Changing these doesn't affect existing services, since the autoscaler
+  # owns their counts; use "aws ecs update-service --desired-count" instead.
+  web_count    = 2
+  worker_count = 1
+
+  # Tasks read their SSM parameters when they start, so replace them when a module changes one
+  triggers = {
+    sentry_version       = module.intercode_sentry.ssm_parameters_version
+    forwardemail_version = module.forwardemail_receiving.ssm_parameters_version
+  }
+
+  ecs = {
+    cluster_arn  = module.shared_infrastructure.production_ecs_cluster_arn
+    cluster_name = module.shared_infrastructure.production_ecs_cluster_name
+  }
+
+  uploads = {
+    bucket_name        = "intercode2-production"
+    domain_name        = "uploads.neilhosting.net"
+    cloudflare_zone_id = cloudflare_zone.neilhosting_net.id
+  }
+
+  twilio = {
+    account_sid = local.secrets["intercode_twilio_account_sid"]
+    auth_token  = local.secrets["intercode_twilio_auth_token"]
+    sms_number  = module.shared_infrastructure.neil_010_phone_number
+  }
+
+  stripe = {
+    publishable_key = local.secrets["intercode_stripe_publishable_key"]
+    secret_key      = local.secrets["intercode_stripe_secret_key"]
+  }
+
+  ingress = {
+    load_balancer = {
+      arn        = module.shared_infrastructure.production_lb_arn
+      arn_suffix = module.shared_infrastructure.production_lb_arn_suffix
+    }
+
+    # Zones in our Cloudflare account, which Terraform can validate by itself. The first name is the certificate's main one.
+    managed_certificates = {
+      "neilhosting.net" = {
+        zone_id = cloudflare_zone.neilhosting_net.id
+        names   = ["*.neilhosting.net", "neilhosting.net"]
+      }
+      "concentral.net" = {
+        zone_id = cloudflare_zone.concentral_net.id
+        names   = ["*.concentral.net", "*.demo.concentral.net", "*.gbls.concentral.net"]
+      }
+      "extraconlarp.org" = {
+        zone_id = cloudflare_zone.extraconlarp_org.id
+        names   = ["*.extraconlarp.org"]
+      }
+      "interconlarp.org" = {
+        zone_id = cloudflare_zone.interconlarp_org.id
+        names   = ["*.interconlarp.org"]
+      }
+      "interactiveliterature.org" = {
+        zone_id = cloudflare_zone.interactiveliterature_org.id
+        names   = ["*.interactiveliterature.org"]
+      }
+      "occultopus.org" = {
+        zone_id = cloudflare_zone.occultopus_org.id
+        names   = ["*.occultopus.org"]
+      }
+    }
+
+    # DNS for these is elsewhere, so someone has to add each one's validation record by hand (see the output below)
+    external_certificates = toset([
+      "*.beconlarp.com",
+      "*.festivalofthelarps.com",
+      "*.tapestrieslarp.org",
+      "thepitch.aegames.org",
+      "5pi-con.natbudin.com",
+      "signups.greaterbostonlarpsociety.org",
+    ])
+
+    # Add a name here once its certificate has been issued, to have the load balancer serve it
+    external_certificates_issued = toset([
+      "*.beconlarp.com",
+      "*.festivalofthelarps.com",
+      "*.tapestrieslarp.org",
+      "thepitch.aegames.org",
+      "5pi-con.natbudin.com",
+      "signups.greaterbostonlarpsociety.org",
+    ])
+
+    # ACM asks for the same record every time this account requests a certificate for a domain. The interconlarp.org
+    # CloudFront certificate (module.interconlarp_org_cloudfront) already publishes this one for the apex, and Cloudflare
+    # won't take a second copy. If that module goes, stop excluding it here, or the certificate won't renew.
+    validation_records_published_elsewhere = toset(["*.interconlarp.org"])
+  }
+}
+
+module "intercode_ses_email_receiving" {
+  source = "https://github.com/neinteractiveliterature/intercode/archive/${local.intercode_ref}.tar.gz//intercode-${local.intercode_ref}/terraform/modules/ses_email_receiving"
+
+  name                      = "intercode"
+  inbox_bucket_name         = "intercode-inbox"
+  sns_notification_endpoint = "https://www.neilhosting.net/sns_notifications"
+  iam_group_name            = module.intercode_production.iam_group_name
 }

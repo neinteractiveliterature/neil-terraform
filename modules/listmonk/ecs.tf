@@ -102,23 +102,6 @@ resource "aws_lb_target_group" "listmonk" {
   }
 }
 
-# Everything else on the listener goes to Intercode. The *.interactiveliterature.org certificate covers this hostname.
-resource "aws_lb_listener_rule" "listmonk" {
-  listener_arn = var.https_listener_arn
-  priority     = 10
-
-  condition {
-    host_header {
-      values = ["listmonk.interactiveliterature.org"]
-    }
-  }
-
-  action {
-    type             = "forward"
-    target_group_arn = aws_lb_target_group.listmonk.arn
-  }
-}
-
 resource "aws_ecs_service" "listmonk" {
   name            = "listmonk_production"
   cluster         = var.ecs_cluster_id
@@ -154,7 +137,6 @@ resource "aws_ecs_service" "listmonk" {
   }
 
   depends_on = [
-    aws_iam_role_policy.listmonk_ecs_execution,
-    aws_lb_listener_rule.listmonk,
+    aws_iam_role_policy.listmonk_ecs_execution
   ]
 }

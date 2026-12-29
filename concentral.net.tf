@@ -1,8 +1,8 @@
 locals {
   concentral_net_cnames = {
-    "*"               = aws_lb.neil_production.dns_name
-    "*.demo"          = aws_lb.neil_production.dns_name
-    "*.gbls"          = aws_lb.neil_production.dns_name
+    "*"               = module.shared_infrastructure.production_lb_dns_name
+    "*.demo"          = module.shared_infrastructure.production_lb_dns_name
+    "*.gbls"          = module.shared_infrastructure.production_lb_dns_name
     "bridgewater2012" = "bridgewater2012.concentral.net.s3-website-us-east-1.amazonaws.com."
     "miskatonic2012"  = "miskatonic2012.concentral.net.s3-website-us-east-1.amazonaws.com."
   }
@@ -136,7 +136,7 @@ resource "cloudflare_dns_record" "concentral_net_convention_subdomain_aws" {
   zone_id = cloudflare_zone.concentral_net.id
   name    = "${each.value}.concentral.net"
   type    = "CNAME"
-  content = aws_lb.neil_production.dns_name
+  content = module.shared_infrastructure.production_lb_dns_name
   proxied = true
   ttl     = 1
 }

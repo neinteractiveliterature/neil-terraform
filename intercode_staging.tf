@@ -13,20 +13,25 @@ module "intercode_staging" {
 
   load_balancer_enabled = local.intercode_staging_load_balancer_enabled
 
-  intercode_ref            = local.intercode_ref
-  alarm_email_destinations = local.intercode_production_alarm_email_destinations
+  intercode_ref             = local.intercode_ref
+  neil_modules_ref          = local.neil_modules_ref
+  assets_cloudflare_zone_id = cloudflare_zone.neilhosting_net.id
+  cloudflare_account_id     = cloudflare_account.neil.id
+  github_repo_name          = github_repository.intercode.name
+  github_repo_full_name     = github_repository.intercode.full_name
+  github_oidc_provider_arn  = module.github-oidc.oidc_provider_arn
+  alarm_email_destinations = toset([
+    "natbudin@gmail.com"
+  ])
   database_instance = {
-    endpoint    = aws_db_instance.neil_production.endpoint
-    resource_id = aws_db_instance.neil_production.resource_id
+    endpoint    = module.shared_infrastructure.production_db_endpoint
+    resource_id = module.shared_infrastructure.production_db_resource_id
   }
-  vpc_id                     = aws_vpc.main.id
-  subnet_ids                 = [for subnet in data.aws_subnet.ecs : subnet.id]
-  alb_security_group_id      = aws_security_group.alb.id
-  instance_security_group_id = aws_security_group.ecs_instance.id
-  instance_profile_arn       = aws_iam_instance_profile.ecs_instance.arn
-  ami_id                     = aws_launch_template.ecs.image_id
-  cloudflare_zone_id         = cloudflare_zone.neilhosting_net.id
-  sentry_organization        = sentry_organization.neil.slug
-  sentry_team                = sentry_team.neil.slug
-  sentry_release_token       = local.secrets["intercode_sentry_release_token"]
+  vpc_id                           = module.shared_infrastructure.vpc_id
+  cloudflare_zone_id               = cloudflare_zone.neilhosting_net.id
+  sentry_organization              = sentry_organization.neil.slug
+  sentry_team                      = sentry_team.neil.slug
+  sentry_release_token             = local.secrets["intercode_sentry_release_token"]
+  ecs_cluster_alarms_sns_topic_arn = module.intercode_production.alarm_sns_topic_arn
+  add_security_headers_arn         = aws_lambda_function.addSecurityHeaders.qualified_arn
 }

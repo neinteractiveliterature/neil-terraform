@@ -139,7 +139,7 @@ resource "cloudflare_dns_record" "interactiveliterature_org_convention_subdomain
   zone_id = cloudflare_zone.interactiveliterature_org.id
   name    = "${each.value}.interactiveliterature.org"
   type    = "CNAME"
-  content = aws_lb.neil_production.dns_name
+  content = module.shared_infrastructure.production_lb_dns_name
   proxied = true
   ttl     = 1
 }
@@ -234,7 +234,7 @@ resource "cloudflare_dns_record" "interactiveliterature_org_listmonk_cname" {
   zone_id = cloudflare_zone.interactiveliterature_org.id
   name    = "listmonk.interactiveliterature.org"
   type    = "CNAME"
-  content = aws_lb.neil_production.dns_name
+  content = module.shared_infrastructure.production_lb_dns_name
   ttl     = 1
 }
 
@@ -250,7 +250,7 @@ resource "cloudflare_dns_record" "interactiveliterature_org_wildcard_cname" {
   zone_id = cloudflare_zone.interactiveliterature_org.id
   name    = "*.interactiveliterature.org"
   type    = "CNAME"
-  content = aws_lb.neil_production.dns_name
+  content = module.shared_infrastructure.production_lb_dns_name
   ttl     = 1
 }
 
@@ -351,5 +351,5 @@ resource "postgresql_role" "www_interactiveliterature_org_production" {
 # expects (the RDS CA bundle ships with the migrator in drizzle/).
 output "www_interactiveliterature_org_production_database_url" {
   sensitive = true
-  value     = "postgres://${postgresql_role.www_interactiveliterature_org_production.name}:${random_password.www_interactiveliterature_org_production_db.result}@${aws_db_instance.neil_production.endpoint}/${postgresql_database.production["www_interactiveliterature_org_production"].name}?sslrootcert=drizzle/rds-global-bundle.pem"
+  value     = "postgres://${postgresql_role.www_interactiveliterature_org_production.name}:${random_password.www_interactiveliterature_org_production_db.result}@${module.shared_infrastructure.production_db_endpoint}/${postgresql_database.production["www_interactiveliterature_org_production"].name}?sslrootcert=drizzle/rds-global-bundle.pem"
 }

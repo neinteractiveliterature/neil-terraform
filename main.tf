@@ -40,6 +40,32 @@ terraform {
 # Global API Key, personal Sentry token) stay in secrets.auto.tfvars rather
 # than SSM, so they aren't broadly readable by every AWS admin.
 
+module "shared_infrastructure" {
+  source = "./modules/shared_infrastructure"
+
+  db_alarms_sns_topic_arn          = module.intercode_production.alarm_sns_topic_arn
+  sms_alarm_topic_arns             = [module.intercode_production.alarm_sns_topic_arn]
+  ecs_cluster_alarms_sns_topic_arn = module.intercode_production.alarm_sns_topic_arn
+  twilio_account_sid               = local.secrets["neil_terraform_twilio_account_sid"]
+
+  production_ecs_cluster_ingress = {
+    default = {
+      certificate_key  = "neilhosting.net"
+      target_group_arn = module.intercode_production.lb_target_group_arn
+    }
+
+    certificates = module.intercode_production.certificate_arns
+
+    rules = {
+      # Everything else on the listener goes to Intercode. The *.interactiveliterature.org certificate covers this hostname.
+      listmonk = {
+        priority         = 10
+        hostnames        = ["listmonk.interactiveliterature.org"]
+        target_group_arn = module.listmonk_production.lb_target_group_arn
+      }
+    }
+  }
+}
 
 module "infrastructure_repo" {
   source = "./modules/infrastructure_repo"
@@ -48,30 +74,21 @@ module "infrastructure_repo" {
   state_bucket_arn        = aws_s3_bucket.neil-terraform-state.arn
   plan_reviewer_username  = "nbudin"
   oidc_provider_arn       = module.github-oidc.oidc_provider_arn
-  db_instance_resource_id = aws_db_instance.neil_production.resource_id
+  db_instance_resource_id = module.shared_infrastructure.production_db_resource_id
 }
 
 module "listmonk_production" {
   source = "./modules/listmonk"
 
-  name                 = "listmonk-production"
-  listmonk_image       = "listmonk/listmonk:v6.1.0"
-  s3_bucket_name       = "neil-listmonk-production"
-  ssm_parameter_prefix = "/listmonk_production/"
-  ecs_cluster_id       = aws_ecs_cluster.neil_production.id
-  # somewhat convoluted way of forcing a dependency on the provider association
-  ecs_capacity_provider_name = one([
-    for p in aws_ecs_cluster_capacity_providers.neil_production.capacity_providers :
-    p if p == aws_ecs_capacity_provider.ec2.name
-  ])
-  vpc_id             = aws_vpc.main.id
-  https_listener_arn = aws_lb_listener.https.arn
-  db_host            = aws_db_instance.neil_production.address
-  db_port            = aws_db_instance.neil_production.port
-  db_name            = "listmonk_production"
-  db_user            = "listmonk_production"
-
-  depends_on = [
-    aws_ecs_cluster_capacity_providers.neil_production
-  ]
+  name                       = "listmonk-production"
+  listmonk_image             = "listmonk/listmonk:v6.1.0"
+  s3_bucket_name             = "neil-listmonk-production"
+  ssm_parameter_prefix       = "/listmonk_production/"
+  ecs_cluster_id             = module.shared_infrastructure.production_ecs_cluster_id
+  ecs_capacity_provider_name = module.shared_infrastructure.ecs_capacity_provider_name
+  vpc_id                     = module.shared_infrastructure.vpc_id
+  db_host                    = module.shared_infrastructure.production_db_address
+  db_port                    = module.shared_infrastructure.production_db_port
+  db_name                    = "listmonk_production"
+  db_user                    = "listmonk_production"
 }

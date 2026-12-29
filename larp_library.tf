@@ -395,7 +395,7 @@ moved {
 resource "aws_ssm_parameter" "larp_library_database_url" {
   name  = "/larp-library/production/DATABASE_URL"
   type  = "SecureString"
-  value = "postgres://${postgresql_role.larp_library_production.name}:${urlencode(random_password.larp_library_production_db.result)}@${aws_db_instance.neil_production.endpoint}/${postgresql_database.production["larp_library_production"].name}?sslmode=require"
+  value = "postgres://${postgresql_role.larp_library_production.name}:${urlencode(random_password.larp_library_production_db.result)}@${module.shared_infrastructure.production_db_endpoint}/${postgresql_database.production["larp_library_production"].name}?sslmode=require"
 }
 
 # The sst_github_deployment module's policy has no IAM role actions and a log-group statement that doesn't match how the

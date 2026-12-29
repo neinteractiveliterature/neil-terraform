@@ -59,7 +59,7 @@ resource "cloudflare_dns_record" "extraconlarp_org_convention_subdomain_aws" {
   zone_id = cloudflare_zone.extraconlarp_org.id
   name    = "${each.value}.extraconlarp.org"
   type    = "CNAME"
-  content = aws_lb.neil_production.dns_name
+  content = module.shared_infrastructure.production_lb_dns_name
   proxied = true
   ttl     = 1
 }
@@ -117,6 +117,6 @@ resource "cloudflare_dns_record" "extraconlarp_org_wildcard_cname" {
   zone_id = cloudflare_zone.extraconlarp_org.id
   name    = "*.extraconlarp.org"
   type    = "CNAME"
-  content = aws_lb.neil_production.dns_name
+  content = module.shared_infrastructure.production_lb_dns_name
   ttl     = 1
 }

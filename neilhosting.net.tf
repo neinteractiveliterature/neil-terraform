@@ -1,8 +1,8 @@
 locals {
   hosted_org_subdomains = {
-    "becon"      = aws_lb.neil_production.dns_name,
-    "gbls"       = aws_lb.neil_production.dns_name,
-    "tapestries" = aws_lb.neil_production.dns_name
+    "becon"      = module.shared_infrastructure.production_lb_dns_name,
+    "gbls"       = module.shared_infrastructure.production_lb_dns_name,
+    "tapestries" = module.shared_infrastructure.production_lb_dns_name
   }
 
   neilhosting_net_intercode_subdomains = toset([
@@ -83,7 +83,7 @@ resource "cloudflare_dns_record" "neilhosting_net_intercode_subdomain_aws" {
   zone_id = cloudflare_zone.neilhosting_net.id
   name    = "${each.value}.neilhosting.net"
   type    = "CNAME"
-  content = aws_lb.neil_production.dns_name
+  content = module.shared_infrastructure.production_lb_dns_name
   proxied = true
   ttl     = 1
 }
@@ -108,7 +108,7 @@ resource "cloudflare_dns_record" "neilhosting_net_wildcard_cname" {
   zone_id = cloudflare_zone.neilhosting_net.id
   name    = "*.neilhosting.net"
   type    = "CNAME"
-  content = aws_lb.neil_production.dns_name
+  content = module.shared_infrastructure.production_lb_dns_name
   ttl     = 1
 }
 

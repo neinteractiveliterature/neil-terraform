@@ -54,6 +54,6 @@ resource "postgresql_grant" "cantrip_production_connect" {
 # (rds.force_ssl), so clients should verify against the RDS CA bundle. Read it
 # with `tofu output -raw cantrip_production_database_url`.
 output "cantrip_production_database_url" {
-  value     = "postgres://${postgresql_role.cantrip_production.name}:${random_password.cantrip_production_db.result}@${aws_db_instance.neil_production.endpoint}/${postgresql_database.cantrip_production.name}?sslmode=verify-full&sslrootcert=rds-global-bundle.pem"
+  value     = "postgres://${postgresql_role.cantrip_production.name}:${random_password.cantrip_production_db.result}@${module.shared_infrastructure.production_db_endpoint}/${postgresql_database.cantrip_production.name}?sslmode=verify-full&sslrootcert=rds-global-bundle.pem"
   sensitive = true
 }

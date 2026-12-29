@@ -37,11 +37,6 @@ variable "ecs_capacity_provider_name" {
   description = "The name of the ECS capacity provider to use for Listmonk tasks."
 }
 
-variable "https_listener_arn" {
-  type        = string
-  description = "The ARN of the load balancer's HTTPS listener."
-}
-
 variable "db_host" {
   type        = string
   description = "The hostname of the Postgres server."

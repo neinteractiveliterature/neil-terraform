@@ -55,8 +55,8 @@ locals {
 }
 
 provider "postgresql" {
-  host                = aws_db_instance.neil_production.address
-  port                = aws_db_instance.neil_production.port
+  host                = module.shared_infrastructure.production_db_address
+  port                = module.shared_infrastructure.production_db_port
   username            = "neiladmin"
   sslmode             = "require"
   superuser           = false
