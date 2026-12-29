@@ -57,3 +57,8 @@ variable "db_user" {
   type        = string
   description = "The name of the Postgres role to use for accessing the database."
 }
+
+variable "iam_name_prefix" {
+  description = "The prefix for the IAM role that starts the task (PREFIX-execution)."
+  type        = string
+}

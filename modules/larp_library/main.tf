@@ -16,19 +16,14 @@ terraform {
 }
 
 locals {
-  larp_library_domains = toset([
-    "library.interactiveliterature.org",
-    "www.larplibrary.org"
-  ])
-
-  larp_library_cors_allowed_origins = [for domain in local.larp_library_domains : "https://${domain}"]
+  larp_library_cors_allowed_origins = [for domain in var.web_hosts : "https://${domain}"]
 }
 
 data "aws_region" "current" {}
 data "aws_caller_identity" "current" {}
 
 resource "aws_s3_bucket" "larp_library" {
-  bucket = "larp-library-production"
+  bucket = var.uploads_bucket_name
 }
 
 resource "aws_s3_bucket_acl" "larp_library" {
@@ -50,21 +45,18 @@ resource "aws_s3_bucket_cors_configuration" "larp_library" {
   cors_rule {
     allowed_headers = ["*"]
     allowed_methods = ["PUT", "POST", "DELETE", "GET"]
-    allowed_origins = concat(
-      ["https://larp-library.herokuapp.com"],
-      local.larp_library_cors_allowed_origins
-    )
+    allowed_origins = concat(var.extra_cors_origins, local.larp_library_cors_allowed_origins)
     expose_headers  = ["ETag"]
     max_age_seconds = 0
   }
 }
 
 resource "aws_iam_group" "larp_library" {
-  name = "larp-library"
+  name = local.app_name
 }
 
 resource "aws_iam_group_policy" "larp_library_s3" {
-  name  = "larp-library-s3"
+  name  = "${local.app_name}-s3"
   group = aws_iam_group.larp_library.name
 
   policy = <<-EOF
@@ -112,7 +104,7 @@ resource "aws_iam_group_policy" "larp_library_s3" {
 }
 
 resource "aws_iam_user" "larp_library" {
-  name = "larp-library"
+  name = local.app_name
 }
 
 resource "aws_iam_user_group_membership" "larp_library" {
@@ -125,8 +117,8 @@ resource "aws_iam_access_key" "larp_library" {
 }
 
 resource "cloudflare_dns_record" "assets_larplibrary_org" {
-  zone_id = var.larplibrary_org_zone_id
-  name    = "assets.larplibrary.org"
+  zone_id = var.assets.cloudflare_zone_id
+  name    = var.assets.host
   type    = "CNAME"
   content = module.assets_larplibrary_org_cloudfront.cloudfront_distribution.domain_name
   ttl     = 1
@@ -135,32 +127,19 @@ resource "cloudflare_dns_record" "assets_larplibrary_org" {
 module "assets_larplibrary_org_cloudfront" {
   source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${var.neil_modules_ref}"
 
-  domain_name              = "assets.larplibrary.org"
+  domain_name              = var.assets.host
   origin_id                = "larplibrary"
-  origin_domain_name       = "www.larplibrary.org"
+  origin_domain_name       = var.assets.origin_domain_name
   origin_protocol_policy   = "https-only"
   add_security_headers_arn = var.add_security_headers_arn
-  zone_id                  = var.larplibrary_org_zone_id
+  zone_id                  = var.assets.cloudflare_zone_id
   compress                 = true
 }
 
-resource "github_repository" "larp_library" {
-  name        = "larp_library"
-  description = "A site for hosting free-to-run larps"
-
-  allow_auto_merge       = true
-  delete_branch_on_merge = true
-  has_issues             = true
-  has_projects           = true
-  has_wiki               = true
-}
-
-resource "github_repository_vulnerability_alerts" "larp_library" {
-  repository = github_repository.larp_library.name
-}
-
 resource "github_actions_secret" "larp_library_fly_api_token" {
-  repository  = github_repository.larp_library.id
+  count = var.github.set_secrets ? 1 : 0
+
+  repository  = var.github.name
   secret_name = "FLY_API_TOKEN"
   value       = var.fly_api_token
 }
@@ -168,45 +147,56 @@ resource "github_actions_secret" "larp_library_fly_api_token" {
 # Deploys the app with SST (see the larp_library repo's sst.config.ts and release workflow), the way rotator and gamewrap
 # are deployed. This creates the deploy role the release workflow assumes and the AWS_OIDC_ROLE / CLOUDFLARE_* secrets it
 # reads. "library.interactiveliterature.org" redirects to the app, so SST needs to write that zone as well as larplibrary.org.
+locals {
+  # Production keeps the app's plain name, and every other stage adds its own
+  app_name = var.stage == "production" ? "larp-library" : "larp-library-${var.stage}"
+}
+
 module "larp_library_sst_github_deployment" {
   source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=${var.neil_modules_ref}"
 
-  app_name              = "larp-library"
+  app_name              = local.app_name
+  resource_name_pattern = "larp-library-${var.stage}-*"
   cloudflare_account_id = var.cloudflare_account_id
   github_repository = {
-    name      = github_repository.larp_library.name
-    full_name = github_repository.larp_library.full_name
+    name      = var.github.name
+    full_name = var.github.full_name
   }
-  oidc_provider_arn = var.github_oidc_provider_arn
-  writable_cloudflare_zones = [
-    var.larplibrary_org_zone_id,
-    var.interactiveliterature_org_zone_id,
-  ]
+  oidc_provider_arn         = var.github.oidc_provider_arn
+  writable_cloudflare_zones = var.writable_cloudflare_zones
+
+  set_github_secrets = var.github.set_secrets
 }
 
 resource "sentry_project" "larp_library" {
   organization = var.sentry.organization
 
   teams    = [var.sentry.team]
-  name     = "Larp Library"
+  name     = var.sentry.project_name
   slug     = var.sentry.project_slug
   platform = "ruby-rails"
 }
 
 resource "github_actions_secret" "larp_library_sentry_org" {
-  repository  = github_repository.larp_library.name
+  count = var.github.set_secrets ? 1 : 0
+
+  repository  = var.github.name
   secret_name = "SENTRY_ORG"
   value       = var.sentry.organization
 }
 
 resource "github_actions_secret" "larp_library_sentry_project" {
-  repository  = github_repository.larp_library.name
+  count = var.github.set_secrets ? 1 : 0
+
+  repository  = var.github.name
   secret_name = "SENTRY_PROJECT"
   value       = sentry_project.larp_library.slug
 }
 
 resource "github_actions_secret" "larp_library_sentry_auth_token" {
-  repository  = github_repository.larp_library.name
+  count = var.github.set_secrets ? 1 : 0
+
+  repository  = var.github.name
   secret_name = "SENTRY_AUTH_TOKEN"
   value       = var.sentry.release_token
 }
@@ -264,7 +254,7 @@ module "larp_library_better_auth_secret" {
 }
 
 resource "aws_ssm_parameter" "larp_library_better_auth_secret" {
-  name = "/larp-library/production/BETTER_AUTH_SECRET"
+  name = "/larp-library/${var.stage}/BETTER_AUTH_SECRET"
   type = "SecureString"
   # The current secret, then each older one with when it expires, which the app enforces
   value = jsonencode({
@@ -276,7 +266,7 @@ resource "aws_ssm_parameter" "larp_library_better_auth_secret" {
 resource "aws_ssm_parameter" "larp_library_secret" {
   for_each = var.secrets
 
-  name  = "/larp-library/production/${each.key}"
+  name  = "/larp-library/${var.stage}/${each.key}"
   type  = "SecureString"
   value = each.value
 }
@@ -285,7 +275,8 @@ resource "aws_ssm_parameter" "larp_library_secret" {
 module "larp_library_database" {
   source = "../postgres_database"
 
-  name = "larp_library_production"
+  name            = var.database.name
+  prevent_destroy = var.database.prevent_destroy
   # CREATE is for the drizzle migrator, which runs CREATE SCHEMA IF NOT EXISTS "drizzle" on every deploy
   privileges = ["CONNECT", "CREATE", "TEMPORARY"]
 }
@@ -297,14 +288,14 @@ moved {
 }
 
 resource "aws_ssm_parameter" "larp_library_database_url" {
-  name  = "/larp-library/production/DATABASE_URL"
+  name  = "/larp-library/${var.stage}/DATABASE_URL"
   type  = "SecureString"
-  value = "postgres://${module.larp_library_database.role_name}:${urlencode(module.larp_library_database.password)}@${var.database_endpoint}/${module.larp_library_database.name}?sslmode=require"
+  value = "postgres://${module.larp_library_database.role_name}:${urlencode(module.larp_library_database.password)}@${var.database.endpoint}/${module.larp_library_database.name}?sslmode=require"
 }
 
 # The sst_github_deployment module's policy has no IAM role actions and a log-group statement that doesn't match how the
 # AWS provider reads log groups, so it can't deploy a stack that creates its own Lambda functions (the web function and
-# the migrator). This fills the gap for this app only. Everything SST creates is named "larp-lib*-production-*" (it
+# the migrator). This fills the gap for this app only. Everything SST creates is named "larp-lib*-<stage>-*" (it
 # shortens "larp-library" to "larp-lib" in S3 bucket names).
 #
 # The actions are the ones CloudTrail showed the role using in the first successful deploy, plus the update and delete
@@ -322,7 +313,7 @@ resource "aws_iam_role_policy" "larp_library_deploy_sst_resources" {
         Sid      = "ReadApplicationSecrets"
         Effect   = "Allow"
         Action   = "ssm:GetParameter"
-        Resource = "arn:aws:ssm:us-east-1:${data.aws_caller_identity.current.account_id}:parameter/larp-library/production/*"
+        Resource = "arn:aws:ssm:us-east-1:${data.aws_caller_identity.current.account_id}:parameter/larp-library/${var.stage}/*"
       },
       {
         Sid    = "ManageApplicationRoles"
@@ -342,14 +333,14 @@ resource "aws_iam_role_policy" "larp_library_deploy_sst_resources" {
           "iam:ListInstanceProfilesForRole",
           "iam:PassRole",
         ]
-        Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/larp-lib*-production-*"
+        Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/larp-lib*-${var.stage}-*"
       },
       {
         # SST attaches only the basic Lambda logging policy to its function roles
         Sid      = "AttachLambdaLoggingPolicy"
         Effect   = "Allow"
         Action   = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
-        Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/larp-lib*-production-*"
+        Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/larp-lib*-${var.stage}-*"
         Condition = {
           ArnEquals = {
             "iam:PolicyARN" = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
@@ -368,7 +359,7 @@ resource "aws_iam_role_policy" "larp_library_deploy_sst_resources" {
           "logs:ListTagsForResource",
           "logs:ListTagsLogGroup",
         ]
-        Resource = "arn:aws:logs:us-east-1:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/larp-lib*-production-*"
+        Resource = "arn:aws:logs:us-east-1:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/larp-lib*-${var.stage}-*"
       },
       {
         # The provider reads a log group by listing them, which is only authorized against this resource
@@ -402,7 +393,7 @@ resource "aws_iam_role_policy" "larp_library_deploy_sst_resources" {
           "lambda:UntagResource",
           "lambda:ListTags",
         ]
-        Resource = "arn:aws:lambda:us-east-1:${data.aws_caller_identity.current.account_id}:function:larp-lib*-production-*"
+        Resource = "arn:aws:lambda:us-east-1:${data.aws_caller_identity.current.account_id}:function:larp-lib*-${var.stage}-*"
       },
       {
         Sid    = "ManageApplicationBuckets"
@@ -425,7 +416,7 @@ resource "aws_iam_role_policy" "larp_library_deploy_sst_resources" {
           "s3:ListBucket",
           "s3:ListTagsForResource",
         ]
-        Resource = "arn:aws:s3:::larp-lib*-production-*"
+        Resource = "arn:aws:s3:::larp-lib*-${var.stage}-*"
       },
       {
         Sid    = "ManageApplicationBucketObjects"
@@ -437,7 +428,7 @@ resource "aws_iam_role_policy" "larp_library_deploy_sst_resources" {
           "s3:PutObjectTagging",
           "s3:DeleteObject",
         ]
-        Resource = "arn:aws:s3:::larp-lib*-production-*/*"
+        Resource = "arn:aws:s3:::larp-lib*-${var.stage}-*/*"
       },
     ]
   })

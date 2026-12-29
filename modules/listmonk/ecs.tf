@@ -1,4 +1,7 @@
 locals {
+  # ECS and log group names use underscores where the deployment's name has hyphens
+  underscored_name = replace(var.name, "-", "_")
+
   ecs_tasks_assume_role_policy = jsonencode({
     Version = "2012-10-17"
     Statement = [{
@@ -11,14 +14,14 @@ locals {
 }
 
 resource "aws_cloudwatch_log_group" "listmonk_ecs" {
-  name              = "/ecs/listmonk_production"
+  name              = "/ecs/${local.underscored_name}"
   retention_in_days = 30
 }
 
 # What ECS itself needs to start the task. The image is public, so there are no registry permissions. The containers need
 # no task role: Listmonk's S3 and SES access comes from the access key in its own settings.
 resource "aws_iam_role" "listmonk_ecs_execution" {
-  name               = "listmonk-ecs-execution"
+  name               = "${var.iam_name_prefix}-execution"
   assume_role_policy = local.ecs_tasks_assume_role_policy
 }
 
@@ -47,7 +50,7 @@ resource "aws_ecs_task_definition" "listmonk" {
   # So that a task started for a rotated password can't read the old one
   depends_on = [aws_ssm_parameter.listmonk_db_password]
 
-  family                   = "listmonk_production"
+  family                   = local.underscored_name
   requires_compatibilities = ["EC2"]
   network_mode             = "bridge"
   execution_role_arn       = aws_iam_role.listmonk_ecs_execution.arn
@@ -92,7 +95,7 @@ resource "aws_ecs_task_definition" "listmonk" {
 }
 
 resource "aws_lb_target_group" "listmonk" {
-  name                 = "listmonk-production"
+  name                 = var.name
   vpc_id               = var.vpc_id
   port                 = 8080
   protocol             = "HTTP"
@@ -106,7 +109,7 @@ resource "aws_lb_target_group" "listmonk" {
 }
 
 resource "aws_ecs_service" "listmonk" {
-  name            = "listmonk_production"
+  name            = local.underscored_name
   cluster         = var.ecs_cluster_id
   task_definition = aws_ecs_task_definition.listmonk.arn
   desired_count   = 1

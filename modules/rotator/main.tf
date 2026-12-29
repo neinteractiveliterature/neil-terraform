@@ -18,65 +18,66 @@ terraform {
 data "aws_region" "current" {}
 data "aws_caller_identity" "current" {}
 
-resource "github_repository" "rotator" {
-  name                   = "rotator"
-  has_issues             = true
-  has_projects           = true
-  has_wiki               = false
-  allow_auto_merge       = true
-  delete_branch_on_merge = true
-}
-
-resource "github_repository_vulnerability_alerts" "rotator" {
-  repository = github_repository.rotator.name
+locals {
+  # Production keeps the app's plain name, and every other stage adds its own
+  app_name = var.stage == "production" ? "rotator" : "rotator-${var.stage}"
 }
 
 module "rotator_sst_github_deployment" {
   source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=${var.neil_modules_ref}"
 
-  app_name              = "rotator"
+  app_name              = local.app_name
+  resource_name_pattern = "rotator-${var.stage}-*"
   cloudflare_account_id = var.cloudflare_account_id
   github_repository = {
-    name      = github_repository.rotator.name
-    full_name = github_repository.rotator.full_name
+    name      = var.github.name
+    full_name = var.github.full_name
   }
-  oidc_provider_arn         = var.github_oidc_provider_arn
-  writable_cloudflare_zones = [var.interactiveliterature_org_zone_id]
+  oidc_provider_arn         = var.github.oidc_provider_arn
+  writable_cloudflare_zones = var.writable_cloudflare_zones
   # Rotator sends through the SES API with its functions' roles
   create_smtp_user = false
+
+  set_github_secrets = var.github.set_secrets
 }
 
 resource "sentry_project" "rotator" {
   organization = var.sentry.organization
 
   teams = [var.sentry.team]
-  name  = "Rotator"
+  name  = var.sentry.project_name
   slug  = var.sentry.project_slug
 
   platform = "javascript-react-router"
 }
 
 resource "github_actions_secret" "rotator_sentry_org" {
-  repository  = github_repository.rotator.name
+  count = var.github.set_secrets ? 1 : 0
+
+  repository  = var.github.name
   secret_name = "SENTRY_ORG"
   value       = var.sentry.organization
 }
 
 resource "github_actions_secret" "rotator_sentry_project" {
-  repository  = github_repository.rotator.name
+  count = var.github.set_secrets ? 1 : 0
+
+  repository  = var.github.name
   secret_name = "SENTRY_PROJECT"
   value       = sentry_project.rotator.slug
 }
 
 resource "github_actions_secret" "rotator_sentry_auth_token" {
-  repository  = github_repository.rotator.name
+  count = var.github.set_secrets ? 1 : 0
+
+  repository  = var.github.name
   secret_name = "SENTRY_AUTH_TOKEN"
   value       = var.sentry.release_token
 }
 
 # The sst_github_deployment module's policy has no SQS, SNS, CloudWatch or IAM role actions, and its Lambda statement
 # can't create the event source mapping that connects the Jobs queue to its consumer. This fills the gap for this app
-# only. Everything SST creates is named "rotator-production-*", except SNS topics, which the AWS provider names
+# only. Everything SST creates is named "rotator-<stage>-*", except SNS topics, which the AWS provider names
 # "<logical name>-<hash>" without the app prefix (hence "JobsAlerts-*").
 resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
   name = "sst-resources"
@@ -90,7 +91,7 @@ resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
         Sid      = "ReadApplicationSecrets"
         Effect   = "Allow"
         Action   = "ssm:GetParameter"
-        Resource = "arn:aws:ssm:us-east-1:${data.aws_caller_identity.current.account_id}:parameter/rotator/production/*"
+        Resource = "arn:aws:ssm:us-east-1:${data.aws_caller_identity.current.account_id}:parameter/rotator/${var.stage}/*"
       },
       {
         Sid    = "ManageJobsQueues"
@@ -105,7 +106,7 @@ resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
           "sqs:TagQueue",
           "sqs:UntagQueue",
         ]
-        Resource = "arn:aws:sqs:us-east-1:${data.aws_caller_identity.current.account_id}:rotator-production-*"
+        Resource = "arn:aws:sqs:us-east-1:${data.aws_caller_identity.current.account_id}:rotator-${var.stage}-*"
       },
       {
         Sid    = "ManageJobsAlertsTopic"
@@ -144,7 +145,7 @@ resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
           "cloudwatch:TagResource",
           "cloudwatch:UntagResource",
         ]
-        Resource = "arn:aws:cloudwatch:us-east-1:${data.aws_caller_identity.current.account_id}:alarm:rotator-production-*"
+        Resource = "arn:aws:cloudwatch:us-east-1:${data.aws_caller_identity.current.account_id}:alarm:rotator-${var.stage}-*"
       },
       {
         # DescribeAlarms doesn't support resource-level permissions
@@ -165,7 +166,7 @@ resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
         Resource = "*"
         Condition = {
           ArnLike = {
-            "lambda:FunctionArn" = "arn:aws:lambda:us-east-1:${data.aws_caller_identity.current.account_id}:function:rotator-production-*"
+            "lambda:FunctionArn" = "arn:aws:lambda:us-east-1:${data.aws_caller_identity.current.account_id}:function:rotator-${var.stage}-*"
           }
         }
       },
@@ -208,14 +209,14 @@ resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
           "iam:ListInstanceProfilesForRole",
           "iam:PassRole",
         ]
-        Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/rotator-production-*"
+        Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/rotator-${var.stage}-*"
       },
       {
         # SST attaches only the basic Lambda logging policy to its function roles
         Sid      = "AttachLambdaLoggingPolicy"
         Effect   = "Allow"
         Action   = ["iam:AttachRolePolicy", "iam:DetachRolePolicy"]
-        Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/rotator-production-*"
+        Resource = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/rotator-${var.stage}-*"
         Condition = {
           ArnEquals = {
             "iam:PolicyARN" = "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole"
@@ -234,7 +235,7 @@ resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
           "logs:ListTagsForResource",
           "logs:ListTagsLogGroup",
         ]
-        Resource = "arn:aws:logs:us-east-1:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/rotator-production-*"
+        Resource = "arn:aws:logs:us-east-1:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/rotator-${var.stage}-*"
       },
       {
         # The provider reads a log group by listing them, which is only authorized against this resource
@@ -253,7 +254,7 @@ resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
           "scheduler:UpdateSchedule",
           "scheduler:DeleteSchedule",
         ]
-        Resource = "arn:aws:scheduler:us-east-1:${data.aws_caller_identity.current.account_id}:schedule/default/rotator-production-*"
+        Resource = "arn:aws:scheduler:us-east-1:${data.aws_caller_identity.current.account_id}:schedule/default/rotator-${var.stage}-*"
       },
       {
         Sid    = "ManageApplicationFunctions"
@@ -271,7 +272,7 @@ resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
           "lambda:UntagResource",
           "lambda:ListTags",
         ]
-        Resource = "arn:aws:lambda:us-east-1:${data.aws_caller_identity.current.account_id}:function:rotator-production-*"
+        Resource = "arn:aws:lambda:us-east-1:${data.aws_caller_identity.current.account_id}:function:rotator-${var.stage}-*"
       },
     ]
   })
@@ -287,7 +288,7 @@ module "rotator_better_auth_secret" {
 }
 
 resource "aws_ssm_parameter" "rotator_better_auth_secret" {
-  name = "/rotator/production/BETTER_AUTH_SECRET"
+  name = "/rotator/${var.stage}/BETTER_AUTH_SECRET"
   type = "SecureString"
   # The current secret, then each older one with when it expires, which the app enforces
   value = jsonencode({
@@ -299,7 +300,7 @@ resource "aws_ssm_parameter" "rotator_better_auth_secret" {
 resource "aws_ssm_parameter" "rotator_secret" {
   for_each = var.secrets
 
-  name  = "/rotator/production/${each.key}"
+  name  = "/rotator/${var.stage}/${each.key}"
   type  = "SecureString"
   value = each.value
 }
@@ -311,7 +312,7 @@ data "sentry_key" "rotator" {
 }
 
 resource "aws_ssm_parameter" "rotator_sentry_dsn" {
-  name  = "/rotator/production/SENTRY_DSN"
+  name  = "/rotator/${var.stage}/SENTRY_DSN"
   type  = "SecureString"
   value = data.sentry_key.rotator.dsn["public"]
 }
@@ -320,13 +321,14 @@ resource "aws_ssm_parameter" "rotator_sentry_dsn" {
 module "rotator_database" {
   source = "../postgres_database"
 
-  name = "rotator_production"
+  name            = var.database.name
+  prevent_destroy = var.database.prevent_destroy
   # CREATE is for the drizzle migrator, which runs CREATE SCHEMA IF NOT EXISTS "drizzle" on every deploy
   privileges = ["CONNECT", "CREATE", "TEMPORARY"]
 }
 
 resource "aws_ssm_parameter" "rotator_database_url" {
-  name  = "/rotator/production/DATABASE_URL"
+  name  = "/rotator/${var.stage}/DATABASE_URL"
   type  = "SecureString"
-  value = "postgres://${module.rotator_database.role_name}:${module.rotator_database.password}@${var.database_endpoint}/${module.rotator_database.name}?sslrootcert=rds-global-bundle.pem"
+  value = "postgres://${module.rotator_database.role_name}:${module.rotator_database.password}@${var.database.endpoint}/${module.rotator_database.name}?sslrootcert=rds-global-bundle.pem"
 }

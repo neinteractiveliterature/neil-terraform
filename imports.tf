@@ -1498,16 +1498,6 @@ moved {
 }
 
 moved {
-  from = github_repository.www_interactiveliterature_org
-  to   = module.neil_website_production.github_repository.www_interactiveliterature_org
-}
-
-moved {
-  from = github_repository_vulnerability_alerts.www_interactiveliterature_org
-  to   = module.neil_website_production.github_repository_vulnerability_alerts.www_interactiveliterature_org
-}
-
-moved {
   from = module.www_interactiveliterature_org_sst_github_deployment
   to   = module.neil_website_production.module.www_interactiveliterature_org_sst_github_deployment
 }
@@ -1603,16 +1593,6 @@ moved {
 }
 
 moved {
-  from = github_repository.larp_library
-  to   = module.larp_library_production.github_repository.larp_library
-}
-
-moved {
-  from = github_repository_vulnerability_alerts.larp_library
-  to   = module.larp_library_production.github_repository_vulnerability_alerts.larp_library
-}
-
-moved {
   from = sentry_project.larp_library
   to   = module.larp_library_production.sentry_project.larp_library
 }
@@ -1635,16 +1615,6 @@ moved {
 moved {
   from = module.larp_library_sst_github_deployment
   to   = module.larp_library_production.module.larp_library_sst_github_deployment
-}
-
-moved {
-  from = github_repository.game_wrap
-  to   = module.game_wrap_production.github_repository.game_wrap
-}
-
-moved {
-  from = github_repository_vulnerability_alerts.game_wrap
-  to   = module.game_wrap_production.github_repository_vulnerability_alerts.game_wrap
 }
 
 moved {
@@ -1690,16 +1660,6 @@ moved {
 moved {
   from = github_actions_secret.rotator_sentry_project
   to   = module.rotator_production.github_actions_secret.rotator_sentry_project
-}
-
-moved {
-  from = github_repository.rotator
-  to   = module.rotator_production.github_repository.rotator
-}
-
-moved {
-  from = github_repository_vulnerability_alerts.rotator
-  to   = module.rotator_production.github_repository_vulnerability_alerts.rotator
 }
 
 moved {
@@ -1755,4 +1715,79 @@ moved {
 moved {
   from = cloudflare_dns_record.www_intercon_cc_cname
   to   = module.managed_domains.cloudflare_dns_record.www_intercon_cc_cname
+}
+
+moved {
+  from = module.neil_website_production.github_repository.www_interactiveliterature_org
+  to   = github_repository.www_interactiveliterature_org
+}
+
+moved {
+  from = module.neil_website_production.github_repository_vulnerability_alerts.www_interactiveliterature_org
+  to   = github_repository_vulnerability_alerts.www_interactiveliterature_org
+}
+
+moved {
+  from = module.larp_library_production.github_repository.larp_library
+  to   = github_repository.larp_library
+}
+
+moved {
+  from = module.larp_library_production.github_repository_vulnerability_alerts.larp_library
+  to   = github_repository_vulnerability_alerts.larp_library
+}
+
+moved {
+  from = module.rotator_production.github_repository.rotator
+  to   = github_repository.rotator
+}
+
+moved {
+  from = module.rotator_production.github_repository_vulnerability_alerts.rotator
+  to   = github_repository_vulnerability_alerts.rotator
+}
+
+moved {
+  from = module.game_wrap_production.github_repository.game_wrap
+  to   = github_repository.game_wrap
+}
+
+moved {
+  from = module.game_wrap_production.github_repository_vulnerability_alerts.game_wrap
+  to   = github_repository_vulnerability_alerts.game_wrap
+}
+
+moved {
+  from = module.rotator_production.github_actions_secret.rotator_sentry_org
+  to   = module.rotator_production.github_actions_secret.rotator_sentry_org[0]
+}
+
+moved {
+  from = module.rotator_production.github_actions_secret.rotator_sentry_project
+  to   = module.rotator_production.github_actions_secret.rotator_sentry_project[0]
+}
+
+moved {
+  from = module.rotator_production.github_actions_secret.rotator_sentry_auth_token
+  to   = module.rotator_production.github_actions_secret.rotator_sentry_auth_token[0]
+}
+
+moved {
+  from = module.larp_library_production.github_actions_secret.larp_library_fly_api_token
+  to   = module.larp_library_production.github_actions_secret.larp_library_fly_api_token[0]
+}
+
+moved {
+  from = module.larp_library_production.github_actions_secret.larp_library_sentry_org
+  to   = module.larp_library_production.github_actions_secret.larp_library_sentry_org[0]
+}
+
+moved {
+  from = module.larp_library_production.github_actions_secret.larp_library_sentry_project
+  to   = module.larp_library_production.github_actions_secret.larp_library_sentry_project[0]
+}
+
+moved {
+  from = module.larp_library_production.github_actions_secret.larp_library_sentry_auth_token
+  to   = module.larp_library_production.github_actions_secret.larp_library_sentry_auth_token[0]
 }
