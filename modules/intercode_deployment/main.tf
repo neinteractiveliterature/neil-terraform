@@ -1,5 +1,5 @@
 # One deployment of Intercode on an ECS cluster: its web and worker services, their task definitions, roles, log group
-# and memory alarms. Production (intercode.tf) and staging (modules/intercode_staging) both use it, so that they
+# and memory alarms. Production (intercode.tf) and staging (intercode_staging.tf) both use it, so that they
 # stay alike. The cluster, load balancer and target group belong to the caller.
 
 terraform {

@@ -666,3 +666,18 @@ moved {
   from = module.intercode_staging[0].aws_iam_group_policy.guardrails
   to   = module.intercode_staging[0].module.deployment.aws_iam_group_policy.email_simulator_only[0]
 }
+
+moved {
+  from = module.intercode_staging[0].module.deployment
+  to   = module.intercode_staging_deployment[0]
+}
+
+moved {
+  from = module.intercode_staging[0].module.staging_ecs_cluster
+  to   = module.staging_ecs_cluster[0]
+}
+
+moved {
+  from = module.intercode_staging[0].cloudflare_dns_record.staging
+  to   = cloudflare_dns_record.staging
+}
