@@ -1,8 +1,8 @@
 locals {
   hosted_org_subdomains = {
-    "becon"      = module.shared_infrastructure.production_lb_dns_name,
-    "gbls"       = module.shared_infrastructure.production_lb_dns_name,
-    "tapestries" = module.shared_infrastructure.production_lb_dns_name
+    "becon"      = var.production_lb_dns_name,
+    "gbls"       = var.production_lb_dns_name,
+    "tapestries" = var.production_lb_dns_name
   }
 
   neilhosting_net_intercode_subdomains = toset([
@@ -12,7 +12,7 @@ locals {
 
 resource "cloudflare_zone" "neilhosting_net" {
   account = {
-    id = "9e36b5cabcd5529d3bd08131b7541c06"
+    id = var.cloudflare_account_id
   }
   name = "neilhosting.net"
 }
@@ -41,7 +41,7 @@ resource "cloudflare_zone_setting" "neilhosting_net_security_header" {
 }
 
 module "neilhosting_net_apex_redirect" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${var.neil_modules_ref}"
 
   zone_id                       = cloudflare_zone.neilhosting_net.id
   domain_name                   = "neilhosting.net"
@@ -51,20 +51,20 @@ module "neilhosting_net_apex_redirect" {
 }
 
 module "neilhosting_net_forwardemail_receiving_domain" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.neilhosting_net.id
   name              = "neilhosting.net"
-  verification_code = module.forwardemail_receiving.verification_records_by_domain["neilhosting.net"]
+  verification_code = var.forwardemail_verification_records_by_domain["neilhosting.net"]
 }
 
 module "neilhosting_net_intercode_subdomain_forwardemail_receiving_domain" {
   for_each = toset([for subdomain in local.neilhosting_net_intercode_subdomains : "${subdomain}.neilhosting.net"])
-  source   = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source   = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.neilhosting_net.id
   name              = each.value
-  verification_code = module.forwardemail_receiving.verification_records_by_domain[each.value]
+  verification_code = var.forwardemail_verification_records_by_domain[each.value]
 }
 
 resource "cloudflare_dns_record" "neilhosting_net_spf" {
@@ -83,7 +83,7 @@ resource "cloudflare_dns_record" "neilhosting_net_intercode_subdomain_aws" {
   zone_id = cloudflare_zone.neilhosting_net.id
   name    = "${each.value}.neilhosting.net"
   type    = "CNAME"
-  content = module.shared_infrastructure.production_lb_dns_name
+  content = var.production_lb_dns_name
   proxied = true
   ttl     = 1
 }
@@ -108,7 +108,7 @@ resource "cloudflare_dns_record" "neilhosting_net_wildcard_cname" {
   zone_id = cloudflare_zone.neilhosting_net.id
   name    = "*.neilhosting.net"
   type    = "CNAME"
-  content = module.shared_infrastructure.production_lb_dns_name
+  content = var.production_lb_dns_name
   ttl     = 1
 }
 

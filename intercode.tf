@@ -13,10 +13,18 @@ resource "github_repository" "intercode" {
   }
 }
 
+resource "cloudflare_dns_record" "intercode_docs_site_cname" {
+  zone_id = module.managed_domains.interactiveliterature_org.id
+  name    = "intercode.interactiveliterature.org"
+  type    = "CNAME"
+  content = "neinteractiveliterature.github.io"
+  ttl     = 1
+}
+
 resource "github_repository_pages" "intercode" {
   repository = github_repository.intercode.name
   build_type = "legacy"
-  cname      = cloudflare_dns_record.interactiveliterature_org_intercode_cname.name
+  cname      = cloudflare_dns_record.intercode_docs_site_cname.name
 
   source {
     branch = "gh-pages"
@@ -60,7 +68,7 @@ module "intercode_production" {
   uploads = {
     bucket_name        = "intercode2-production"
     domain_name        = "uploads.neilhosting.net"
-    cloudflare_zone_id = cloudflare_zone.neilhosting_net.id
+    cloudflare_zone_id = module.managed_domains.neilhosting_net.id
   }
 
   twilio = {
@@ -101,7 +109,7 @@ module "intercode_production" {
   assets = {
     bucket_name        = "intercode2-production-assets"
     host               = "assets.neilhosting.net"
-    cloudflare_zone_id = cloudflare_zone.neilhosting_net.id
+    cloudflare_zone_id = module.managed_domains.neilhosting_net.id
   }
 
   github = {
@@ -129,27 +137,27 @@ module "intercode_production" {
     # Zones in our Cloudflare account, which Terraform can validate by itself. The first name is the certificate's main one.
     managed = {
       "neilhosting.net" = {
-        zone_id = cloudflare_zone.neilhosting_net.id
+        zone_id = module.managed_domains.neilhosting_net.id
         names   = ["*.neilhosting.net", "neilhosting.net"]
       }
       "concentral.net" = {
-        zone_id = cloudflare_zone.concentral_net.id
+        zone_id = module.managed_domains.concentral_net.id
         names   = ["*.concentral.net", "*.demo.concentral.net", "*.gbls.concentral.net"]
       }
       "extraconlarp.org" = {
-        zone_id = cloudflare_zone.extraconlarp_org.id
+        zone_id = module.managed_domains.extraconlarp_org.id
         names   = ["*.extraconlarp.org"]
       }
       "interconlarp.org" = {
-        zone_id = cloudflare_zone.interconlarp_org.id
+        zone_id = module.managed_domains.interconlarp_org.id
         names   = ["*.interconlarp.org"]
       }
       "interactiveliterature.org" = {
-        zone_id = cloudflare_zone.interactiveliterature_org.id
+        zone_id = module.managed_domains.interactiveliterature_org.id
         names   = ["*.interactiveliterature.org"]
       }
       "occultopus.org" = {
-        zone_id = cloudflare_zone.occultopus_org.id
+        zone_id = module.managed_domains.occultopus_org.id
         names   = ["*.occultopus.org"]
       }
     }

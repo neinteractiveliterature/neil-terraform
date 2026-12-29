@@ -7,7 +7,7 @@ locals {
 
 resource "cloudflare_zone" "extraconlarp_org" {
   account = {
-    id = "9e36b5cabcd5529d3bd08131b7541c06"
+    id = var.cloudflare_account_id
   }
   name = "extraconlarp.org"
 }
@@ -42,7 +42,7 @@ resource "cloudflare_zone_setting" "extraconlarp_org_security_header" {
 }
 
 module "extraconlarp_org_apex_redirect" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${var.neil_modules_ref}"
 
   zone_id                       = cloudflare_zone.extraconlarp_org.id
   domain_name                   = "extraconlarp.org"
@@ -59,7 +59,7 @@ resource "cloudflare_dns_record" "extraconlarp_org_convention_subdomain_aws" {
   zone_id = cloudflare_zone.extraconlarp_org.id
   name    = "${each.value}.extraconlarp.org"
   type    = "CNAME"
-  content = module.shared_infrastructure.production_lb_dns_name
+  content = var.production_lb_dns_name
   proxied = true
   ttl     = 1
 }
@@ -82,19 +82,19 @@ resource "cloudflare_ruleset" "extraconlarp_org_config" {
 
 module "extraconlarp_org_convention_subdomain_forwardemail_receiving_domain" {
   for_each = toset([for subdomain in local.extraconlarp_org_intercode_subdomains : "${subdomain}.extraconlarp.org"])
-  source   = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source   = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.extraconlarp_org.id
   name              = each.value
-  verification_code = module.forwardemail_receiving.verification_records_by_domain[each.value]
+  verification_code = var.forwardemail_verification_records_by_domain[each.value]
 }
 
 module "extraconlarp_org_convention_subdomain_2021_events_forwardemail_receiving_domain" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.extraconlarp_org.id
   name              = "events.2021.extraconlarp.org"
-  verification_code = module.forwardemail_receiving.verification_records_by_domain["events.2021.extraconlarp.org"]
+  verification_code = var.forwardemail_verification_records_by_domain["events.2021.extraconlarp.org"]
 }
 
 resource "cloudflare_dns_record" "extraconlarp_org_spf_record" {
@@ -117,6 +117,6 @@ resource "cloudflare_dns_record" "extraconlarp_org_wildcard_cname" {
   zone_id = cloudflare_zone.extraconlarp_org.id
   name    = "*.extraconlarp.org"
   type    = "CNAME"
-  content = module.shared_infrastructure.production_lb_dns_name
+  content = var.production_lb_dns_name
   ttl     = 1
 }

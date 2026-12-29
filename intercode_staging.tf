@@ -38,7 +38,7 @@ module "staging_ecs_cluster" {
 resource "cloudflare_dns_record" "staging" {
   for_each = toset(local.intercode_staging_enabled && local.intercode_staging_load_balancer_enabled ? [local.intercode_staging_domain, "*.${local.intercode_staging_domain}"] : [])
 
-  zone_id = cloudflare_zone.neilhosting_net.id
+  zone_id = module.managed_domains.neilhosting_net.id
   name    = each.value
   type    = "CNAME"
   content = module.staging_ecs_cluster[0].lb_dns_name
@@ -66,7 +66,7 @@ module "intercode_staging_deployment" {
   uploads = {
     bucket_name        = "neil-intercode-staging-uploads"
     domain_name        = "uploads.staging.neilhosting.net"
-    cloudflare_zone_id = cloudflare_zone.neilhosting_net.id
+    cloudflare_zone_id = module.managed_domains.neilhosting_net.id
   }
 
   sentry = {
@@ -101,7 +101,7 @@ module "intercode_staging_deployment" {
   assets = {
     bucket_name        = "neil-intercode-staging-assets"
     host               = "assets.staging.neilhosting.net"
-    cloudflare_zone_id = cloudflare_zone.neilhosting_net.id
+    cloudflare_zone_id = module.managed_domains.neilhosting_net.id
   }
 
   github = {
@@ -125,7 +125,7 @@ module "intercode_staging_deployment" {
   certificates = {
     managed = {
       (local.intercode_staging_domain) = {
-        zone_id = cloudflare_zone.neilhosting_net.id
+        zone_id = module.managed_domains.neilhosting_net.id
         names   = ["*.${local.intercode_staging_domain}", local.intercode_staging_domain]
       }
     }

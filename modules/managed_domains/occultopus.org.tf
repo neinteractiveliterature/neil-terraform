@@ -1,12 +1,12 @@
 locals {
   occultopus_org_cnames = {
-    "*" = module.shared_infrastructure.production_lb_dns_name
+    "*" = var.production_lb_dns_name
   }
 }
 
 resource "cloudflare_zone" "occultopus_org" {
   account = {
-    id = "9e36b5cabcd5529d3bd08131b7541c06"
+    id = var.cloudflare_account_id
   }
   name = "occultopus.org"
 }

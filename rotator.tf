@@ -21,7 +21,7 @@ module "rotator_sst_github_deployment" {
     full_name = github_repository.rotator.full_name
   }
   oidc_provider_arn         = module.github-oidc.oidc_provider_arn
-  writable_cloudflare_zones = [cloudflare_zone.interactiveliterature_org.id]
+  writable_cloudflare_zones = [module.managed_domains.interactiveliterature_org.id]
   # Rotator sends through the SES API with its functions' roles
   create_smtp_user = false
 }

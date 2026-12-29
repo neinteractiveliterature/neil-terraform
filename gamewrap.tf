@@ -21,5 +21,5 @@ module "gamewrap_sst_github_deployment" {
     full_name = github_repository.game_wrap.full_name
   }
   oidc_provider_arn         = module.github-oidc.oidc_provider_arn
-  writable_cloudflare_zones = [cloudflare_zone.interactiveliterature_org.id]
+  writable_cloudflare_zones = [module.managed_domains.interactiveliterature_org.id]
 }

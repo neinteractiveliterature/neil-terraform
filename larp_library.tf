@@ -104,49 +104,8 @@ resource "aws_iam_access_key" "larp_library" {
   user = aws_iam_user.larp_library.name
 }
 
-resource "cloudflare_zone" "larplibrary_org" {
-  account = {
-    id = "9e36b5cabcd5529d3bd08131b7541c06"
-  }
-  name = "larplibrary.org"
-}
-
-# The apex redirect's origin is an S3 website, which only speaks HTTP, so Cloudflare can't connect to it over HTTPS.
-# www isn't proxied through Cloudflare, so this doesn't affect it.
-resource "cloudflare_zone_setting" "larplibrary_org_ssl" {
-  zone_id    = cloudflare_zone.larplibrary_org.id
-  setting_id = "ssl"
-  value      = "flexible"
-}
-
-module "larplibrary_org_apex_redirect" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${local.neil_modules_ref}"
-
-  zone_id                       = cloudflare_zone.larplibrary_org.id
-  domain_name                   = "larplibrary.org"
-  redirect_destination_hostname = "www.larplibrary.org"
-  redirect_destination_protocol = "https"
-  alternative_names             = []
-}
-
-resource "cloudflare_dns_record" "larplibrary_org_spf" {
-  zone_id = cloudflare_zone.larplibrary_org.id
-  name    = "larplibrary.org"
-  type    = "TXT"
-  content = "v=spf1 include:amazonses.com ~all"
-  ttl     = 1
-}
-
-module "larplibrary_org_forwardemail_receiving_domain" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
-
-  zone_id           = cloudflare_zone.larplibrary_org.id
-  name              = "larplibrary.org"
-  verification_code = module.forwardemail_receiving.verification_records_by_domain["larplibrary.org"]
-}
-
 resource "cloudflare_dns_record" "assets_larplibrary_org" {
-  zone_id = cloudflare_zone.larplibrary_org.id
+  zone_id = module.managed_domains.larplibrary_org.id
   name    = "assets.larplibrary.org"
   type    = "CNAME"
   content = module.assets_larplibrary_org_cloudfront.cloudfront_distribution.domain_name
@@ -162,7 +121,7 @@ module "assets_larplibrary_org_cloudfront" {
   origin_domain_name       = "www.larplibrary.org"
   origin_protocol_policy   = "https-only"
   add_security_headers_arn = aws_lambda_function.addSecurityHeaders.qualified_arn
-  zone_id                  = cloudflare_zone.larplibrary_org.id
+  zone_id                  = module.managed_domains.larplibrary_org.id
   compress                 = true
 }
 
@@ -201,8 +160,8 @@ module "larp_library_sst_github_deployment" {
   }
   oidc_provider_arn = module.github-oidc.oidc_provider_arn
   writable_cloudflare_zones = [
-    cloudflare_zone.larplibrary_org.id,
-    cloudflare_zone.interactiveliterature_org.id,
+    module.managed_domains.larplibrary_org.id,
+    module.managed_domains.interactiveliterature_org.id,
   ]
 }
 

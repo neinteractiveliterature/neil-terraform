@@ -42,7 +42,7 @@ locals {
 
 resource "cloudflare_zone" "interconlarp_org" {
   account = {
-    id = "9e36b5cabcd5529d3bd08131b7541c06"
+    id = var.cloudflare_account_id
   }
   name = "interconlarp.org"
 }
@@ -113,14 +113,14 @@ resource "aws_s3_bucket_website_configuration" "interconlarp_org" {
 }
 
 module "interconlarp_org_cloudfront" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${var.neil_modules_ref}"
 
   domain_name              = "interconlarp.org"
   alternative_names        = ["www.interconlarp.org"]
   zone_id                  = cloudflare_zone.interconlarp_org.id
   origin_id                = "S3-interconlarp.org"
   origin_domain_name       = aws_s3_bucket_website_configuration.interconlarp_org.website_endpoint
-  add_security_headers_arn = aws_lambda_function.addSecurityHeaders.qualified_arn
+  add_security_headers_arn = var.add_security_headers_arn
 }
 
 resource "null_resource" "interconlarp_org_cloudfront_invalidate" {
@@ -136,7 +136,7 @@ resource "null_resource" "interconlarp_org_cloudfront_invalidate" {
 module "interconlarp_org_redirect_subdomain" {
   for_each = local.interconlarp_org_redirect_subdomains
 
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${var.neil_modules_ref}"
 
   zone_id                       = cloudflare_zone.interconlarp_org.id
   domain_name                   = each.key
@@ -155,11 +155,11 @@ resource "cloudflare_dns_record" "interconlarp_org_apex_alias" {
 }
 
 module "interconlarp_org_forwardemail_receiving_domain" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.interconlarp_org.id
   name              = "interconlarp.org"
-  verification_code = module.forwardemail_receiving.verification_records_by_domain["interconlarp.org"]
+  verification_code = var.forwardemail_verification_records_by_domain["interconlarp.org"]
 }
 
 resource "cloudflare_dns_record" "interconlarp_org_convention_subdomain_aws" {
@@ -168,7 +168,7 @@ resource "cloudflare_dns_record" "interconlarp_org_convention_subdomain_aws" {
   zone_id = cloudflare_zone.interconlarp_org.id
   name    = "${each.value}.interconlarp.org"
   type    = "CNAME"
-  content = module.shared_infrastructure.production_lb_dns_name
+  content = var.production_lb_dns_name
   proxied = true
   ttl     = 1
 
@@ -196,32 +196,32 @@ resource "cloudflare_ruleset" "interconlarp_org_config" {
 
 module "interconlarp_org_convention_subdomain_forwardemail_receiving_domain" {
   for_each = toset([for subdomain in local.interconlarp_org_intercode_subdomains : "${subdomain}.interconlarp.org"])
-  source   = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source   = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.interconlarp_org.id
   name              = each.value
-  verification_code = module.forwardemail_receiving.verification_records_by_domain[each.value]
+  verification_code = var.forwardemail_verification_records_by_domain[each.value]
 }
 
 module "interconlarp_org_forward_only_subdomain_forwardemail_receiving_domain" {
   for_each = toset([for subdomain in local.interconlarp_org_forward_only_subdomains : "${subdomain}.interconlarp.org"])
-  source   = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source   = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.interconlarp_org.id
   name              = each.value
-  verification_code = module.forwardemail_receiving.verification_records_by_domain[each.value]
+  verification_code = var.forwardemail_verification_records_by_domain[each.value]
 }
 
 module "interconlarp_org_convention_subdomain_events_forwardemail_receiving_domain" {
   for_each = setintersection(
-    keys(module.forwardemail_receiving.verification_records_by_domain),
+    keys(var.forwardemail_verification_records_by_domain),
     [for subdomain in local.interconlarp_org_intercode_subdomains : "events.${subdomain}.interconlarp.org"]
   )
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.interconlarp_org.id
   name              = each.value
-  verification_code = module.forwardemail_receiving.verification_records_by_domain[each.value]
+  verification_code = var.forwardemail_verification_records_by_domain[each.value]
 }
 
 resource "cloudflare_dns_record" "interconlarp_org_www_cname" {
@@ -252,7 +252,7 @@ resource "cloudflare_dns_record" "interconlarp_org_wildcard_cname" {
   zone_id = cloudflare_zone.interconlarp_org.id
   name    = "*.interconlarp.org"
   type    = "CNAME"
-  content = module.shared_infrastructure.production_lb_dns_name
+  content = var.production_lb_dns_name
   ttl     = 1
 }
 

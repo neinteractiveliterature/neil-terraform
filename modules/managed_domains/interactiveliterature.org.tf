@@ -114,7 +114,7 @@ resource "aws_s3_bucket_website_configuration" "www_interactiveliterature_org" {
 module "interactiveliterature_org_apex_redirect" {
   for_each = local.interactiveliterature_org_redirects
 
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${var.neil_modules_ref}"
 
   zone_id                       = cloudflare_zone.interactiveliterature_org.id
   domain_name                   = each.key
@@ -124,11 +124,11 @@ module "interactiveliterature_org_apex_redirect" {
 }
 
 module "interactiveliterature_org_forwardemail_receiving_domain" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.interactiveliterature_org.id
   name              = "interactiveliterature.org"
-  verification_code = module.forwardemail_receiving.verification_records_by_domain["interactiveliterature.org"]
+  verification_code = var.forwardemail_verification_records_by_domain["interactiveliterature.org"]
 }
 
 # Served from the AWS load balancer through Cloudflare's proxy. A proxied CNAME can sit beside the MX records, since
@@ -139,7 +139,7 @@ resource "cloudflare_dns_record" "interactiveliterature_org_convention_subdomain
   zone_id = cloudflare_zone.interactiveliterature_org.id
   name    = "${each.value}.interactiveliterature.org"
   type    = "CNAME"
-  content = module.shared_infrastructure.production_lb_dns_name
+  content = var.production_lb_dns_name
   proxied = true
   ttl     = 1
 }
@@ -161,27 +161,27 @@ resource "cloudflare_ruleset" "interactiveliterature_org_config" {
 }
 
 module "interactiveliterature_org_convention_subdomain_forwardemail_receiving_domain" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
   for_each = setintersection(
-    keys(module.forwardemail_receiving.verification_records_by_domain),
+    keys(var.forwardemail_verification_records_by_domain),
     [for subdomain in local.interactiveliterature_org_intercode_subdomains : "${subdomain}.interactiveliterature.org"]
   )
 
   zone_id           = cloudflare_zone.interactiveliterature_org.id
   name              = each.value
-  verification_code = module.forwardemail_receiving.verification_records_by_domain[each.value]
+  verification_code = var.forwardemail_verification_records_by_domain[each.value]
 }
 
 module "interactiveliterature_org_convention_subdomain_events_forwardemail_receiving_domain" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
   for_each = setintersection(
-    keys(module.forwardemail_receiving.verification_records_by_domain),
+    keys(var.forwardemail_verification_records_by_domain),
     [for subdomain in local.interactiveliterature_org_intercode_subdomains : "${subdomain}.events.interactiveliterature.org"]
   )
 
   zone_id           = cloudflare_zone.interactiveliterature_org.id
   name              = "events.${each.value}"
-  verification_code = module.forwardemail_receiving.verification_records_by_domain[each.value]
+  verification_code = var.forwardemail_verification_records_by_domain[each.value]
 }
 
 
@@ -195,13 +195,13 @@ resource "cloudflare_dns_record" "interactiveliterature_org_old_cname" {
 }
 
 module "old_interactiveliterature_org_cloudfront" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${var.neil_modules_ref}"
 
   domain_name              = "old.interactiveliterature.org"
   origin_id                = "interactiveliterature-org-s3"
   origin_domain_name       = aws_s3_bucket_website_configuration.www_interactiveliterature_org.website_endpoint
   origin_protocol_policy   = "http-only"
-  add_security_headers_arn = aws_lambda_function.addSecurityHeaders.qualified_arn
+  add_security_headers_arn = var.add_security_headers_arn
   zone_id                  = cloudflare_zone.interactiveliterature_org.id
   compress                 = true
 }
@@ -222,19 +222,11 @@ resource "cloudflare_dns_record" "interactiveliterature_org_google_site_verifica
   ttl     = 1
 }
 
-resource "cloudflare_dns_record" "interactiveliterature_org_intercode_cname" {
-  zone_id = cloudflare_zone.interactiveliterature_org.id
-  name    = "intercode.interactiveliterature.org"
-  type    = "CNAME"
-  content = "neinteractiveliterature.github.io"
-  ttl     = 1
-}
-
 resource "cloudflare_dns_record" "interactiveliterature_org_listmonk_cname" {
   zone_id = cloudflare_zone.interactiveliterature_org.id
   name    = "listmonk.interactiveliterature.org"
   type    = "CNAME"
-  content = module.shared_infrastructure.production_lb_dns_name
+  content = var.production_lb_dns_name
   ttl     = 1
 }
 
@@ -250,106 +242,7 @@ resource "cloudflare_dns_record" "interactiveliterature_org_wildcard_cname" {
   zone_id = cloudflare_zone.interactiveliterature_org.id
   name    = "*.interactiveliterature.org"
   type    = "CNAME"
-  content = module.shared_infrastructure.production_lb_dns_name
+  content = var.production_lb_dns_name
   ttl     = 1
 }
 
-resource "github_repository" "www_interactiveliterature_org" {
-  name         = "www.interactiveliterature.org"
-  description  = "The web site for NEIL"
-  has_issues   = true
-  has_projects = true
-  has_wiki     = false
-}
-
-resource "github_repository_vulnerability_alerts" "www_interactiveliterature_org" {
-  repository = github_repository.www_interactiveliterature_org.name
-}
-
-module "www_interactiveliterature_org_sst_github_deployment" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=${local.neil_modules_ref}"
-
-  app_name              = "neil-website"
-  cloudflare_account_id = cloudflare_account.neil.id
-  github_repository = {
-    name      = github_repository.www_interactiveliterature_org.name
-    full_name = github_repository.www_interactiveliterature_org.full_name
-  }
-  oidc_provider_arn         = module.github-oidc.oidc_provider_arn
-  writable_cloudflare_zones = [cloudflare_zone.interactiveliterature_org.id]
-}
-
-# The website limits its server function's concurrency, which the module's policy doesn't allow. The function's name is
-# truncated to "neil-websit-…".
-resource "aws_iam_role_policy" "www_interactiveliterature_org_deploy_concurrency" {
-  name = "function-concurrency"
-  role = reverse(split("/", module.www_interactiveliterature_org_sst_github_deployment.aws_deploy_oidc_role))[0]
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid    = "ManageFunctionConcurrency"
-        Effect = "Allow"
-        Action = [
-          "lambda:PutFunctionConcurrency",
-          "lambda:DeleteFunctionConcurrency",
-        ]
-        Resource = "arn:aws:lambda:us-east-1:${data.aws_caller_identity.current.account_id}:function:neil-websit*"
-      },
-    ]
-  })
-}
-
-output "www_interactiveliterature_org_smtp_url" {
-  sensitive = true
-  value     = module.www_interactiveliterature_org_sst_github_deployment.smtp_url
-}
-
-# The website's database role. It predates Terraform management (only its
-# database is imported in databases.tf), so import it and take over just the
-# password, like intercode_production does. The password is also an SST secret
-# on the website (DATABASE_URL); Terraform cannot write that, so after changing
-# it here set the secret from the output below and redeploy the site.
-resource "random_password" "www_interactiveliterature_org_production_db" {
-  length  = 32
-  special = false
-}
-
-import {
-  to = postgresql_role.www_interactiveliterature_org_production
-  id = "www_interactiveliterature_org_production"
-}
-
-resource "postgresql_role" "www_interactiveliterature_org_production" {
-  name     = "www_interactiveliterature_org_production"
-  login    = true
-  password = random_password.www_interactiveliterature_org_production_db.result
-
-  # Only take over login/password; leave every other already-set attribute
-  # exactly as it is so import can't reset something on the live role.
-  lifecycle {
-    ignore_changes = [
-      superuser,
-      create_database,
-      create_role,
-      replication,
-      bypass_row_level_security,
-      inherit,
-      connection_limit,
-      search_path,
-      valid_until,
-      statement_timeout,
-      roles,
-      skip_reassign_owned,
-      skip_drop_role,
-    ]
-  }
-}
-
-# The value for the website's DATABASE_URL SST secret, in the format the app
-# expects (the RDS CA bundle ships with the migrator in drizzle/).
-output "www_interactiveliterature_org_production_database_url" {
-  sensitive = true
-  value     = "postgres://${postgresql_role.www_interactiveliterature_org_production.name}:${random_password.www_interactiveliterature_org_production_db.result}@${module.shared_infrastructure.production_db_endpoint}/${postgresql_database.production["www_interactiveliterature_org_production"].name}?sslrootcert=drizzle/rds-global-bundle.pem"
-}

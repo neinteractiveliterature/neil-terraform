@@ -1,4 +1,4 @@
-# The app databases on aws_db_instance.neil_production that no module manages (Intercode's and Listmonk's are in their
+# The app databases on aws_db_instance.neil_production that no module manages (Intercode's, Listmonk's and the website's are in their
 # modules, and Cantrip's is in cantrip.tf). All of these predate Terraform management and are imported as-is. Each app
 # connects as a role of the same name, which is the only role (besides neiladmin) granted CONNECT.
 locals {
@@ -10,7 +10,6 @@ locals {
     "larp_library_production",
     "rotator_production",
     "tapestries_furniture_production",
-    "www_interactiveliterature_org_production",
   ])
 
   # Databases that are never imported as resources but still need PUBLIC's
@@ -27,7 +26,6 @@ locals {
     "larp_library_production",
     "rotator_production",
     "tapestries_furniture_production",
-    "www_interactiveliterature_org_production",
   ])
 
   # Every (database, role) pair that needs explicit grants once PUBLIC's are

@@ -1,8 +1,8 @@
 locals {
   concentral_net_cnames = {
-    "*"               = module.shared_infrastructure.production_lb_dns_name
-    "*.demo"          = module.shared_infrastructure.production_lb_dns_name
-    "*.gbls"          = module.shared_infrastructure.production_lb_dns_name
+    "*"               = var.production_lb_dns_name
+    "*.demo"          = var.production_lb_dns_name
+    "*.gbls"          = var.production_lb_dns_name
     "bridgewater2012" = "bridgewater2012.concentral.net.s3-website-us-east-1.amazonaws.com."
     "miskatonic2012"  = "miskatonic2012.concentral.net.s3-website-us-east-1.amazonaws.com."
   }
@@ -45,7 +45,7 @@ locals {
 
 resource "cloudflare_zone" "concentral_net" {
   account = {
-    id = "9e36b5cabcd5529d3bd08131b7541c06"
+    id = var.cloudflare_account_id
   }
   name = "concentral.net"
 }
@@ -73,10 +73,26 @@ resource "cloudflare_zone_setting" "concentral_net_security_header" {
   }]
 }
 
+# The zone stays "flexible"; this overrides that for the hosts served from AWS.
+resource "cloudflare_ruleset" "concentral_net_config" {
+  zone_id = cloudflare_zone.concentral_net.id
+  name    = "default"
+  kind    = "zone"
+  phase   = "http_config_settings"
+
+  rules = [{
+    description       = "Full (strict) TLS to the AWS load balancer"
+    expression        = "http.host in {${join(" ", [for subdomain in sort(local.concentral_net_convention_mx_subdomains) : "\"${subdomain}.concentral.net\""])}}"
+    action            = "set_config"
+    action_parameters = { ssl = "strict" }
+    enabled           = true
+  }]
+}
+
 module "concentral_net_apex_redirect" {
   for_each = local.concentral_net_redirects
 
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudflare_apex_redirect?ref=${var.neil_modules_ref}"
 
   zone_id                       = cloudflare_zone.concentral_net.id
   domain_name                   = each.key
@@ -96,35 +112,35 @@ resource "cloudflare_dns_record" "concentral_net_cname" {
 }
 
 module "concentral_net_forwardemail_receiving_domain" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.concentral_net.id
   name              = "concentral.net"
-  verification_code = module.forwardemail_receiving.verification_records_by_domain["concentral.net"]
+  verification_code = var.forwardemail_verification_records_by_domain["concentral.net"]
 }
 
 module "concentral_net_convention_mx_forwardemail_receiving_domain" {
   for_each = setintersection(
-    keys(module.forwardemail_receiving.verification_records_by_domain),
+    keys(var.forwardemail_verification_records_by_domain),
     [for subdomain in local.concentral_net_convention_mx_subdomains : "${subdomain}.concentral.net"]
   )
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.concentral_net.id
   name              = each.value
-  verification_code = module.forwardemail_receiving.verification_records_by_domain[each.value]
+  verification_code = var.forwardemail_verification_records_by_domain[each.value]
 }
 
 module "concentral_net_convention_mx_events_forwardemail_receiving_domain" {
   for_each = setintersection(
-    keys(module.forwardemail_receiving.verification_records_by_domain),
+    keys(var.forwardemail_verification_records_by_domain),
     [for subdomain in local.concentral_net_convention_mx_subdomains : "events.${subdomain}.concentral.net"]
   )
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//forwardemail_receiving_domain?ref=${var.neil_modules_ref}"
 
   zone_id           = cloudflare_zone.concentral_net.id
   name              = each.value
-  verification_code = module.forwardemail_receiving.verification_records_by_domain[each.value]
+  verification_code = var.forwardemail_verification_records_by_domain[each.value]
 }
 
 # Having an MX record breaks the wildcard CNAME, so we have to have a specific A record for each MX domain
@@ -136,24 +152,7 @@ resource "cloudflare_dns_record" "concentral_net_convention_subdomain_aws" {
   zone_id = cloudflare_zone.concentral_net.id
   name    = "${each.value}.concentral.net"
   type    = "CNAME"
-  content = module.shared_infrastructure.production_lb_dns_name
+  content = var.production_lb_dns_name
   proxied = true
   ttl     = 1
 }
-
-# The zone stays "flexible"; this overrides that for the hosts served from AWS.
-resource "cloudflare_ruleset" "concentral_net_config" {
-  zone_id = cloudflare_zone.concentral_net.id
-  name    = "default"
-  kind    = "zone"
-  phase   = "http_config_settings"
-
-  rules = [{
-    description       = "Full (strict) TLS to the AWS load balancer"
-    expression        = "http.host in {${join(" ", [for subdomain in sort(local.concentral_net_convention_mx_subdomains) : "\"${subdomain}.concentral.net\""])}}"
-    action            = "set_config"
-    action_parameters = { ssl = "strict" }
-    enabled           = true
-  }]
-}
-

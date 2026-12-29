@@ -67,6 +67,17 @@ module "shared_infrastructure" {
   }
 }
 
+module "managed_domains" {
+  source = "./modules/managed_domains"
+
+  neil_modules_ref                            = local.neil_modules_ref
+  cloudflare_account_id                       = cloudflare_account.neil.id
+  production_lb_dns_name                      = module.shared_infrastructure.production_lb_dns_name
+  forwardemail_verification_records_by_domain = module.forwardemail_receiving.verification_records_by_domain
+  add_security_headers_arn                    = aws_lambda_function.addSecurityHeaders.qualified_arn
+  aws_profile                                 = var.aws_profile
+}
+
 module "infrastructure_repo" {
   source = "./modules/infrastructure_repo"
 
@@ -75,6 +86,16 @@ module "infrastructure_repo" {
   plan_reviewer_username  = "nbudin"
   oidc_provider_arn       = module.github-oidc.oidc_provider_arn
   db_instance_resource_id = module.shared_infrastructure.production_db_resource_id
+}
+
+module "neil_website_production" {
+  source = "./modules/neil_website"
+
+  neil_modules_ref                  = local.neil_modules_ref
+  cloudflare_account_id             = cloudflare_account.neil.id
+  github_oidc_provider_arn          = module.github-oidc.oidc_provider_arn
+  interactiveliterature_org_zone_id = module.managed_domains.interactiveliterature_org.id
+  database_endpoint                 = module.shared_infrastructure.production_db_endpoint
 }
 
 module "listmonk_production" {
