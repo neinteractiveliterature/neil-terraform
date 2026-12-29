@@ -21,13 +21,15 @@ variable "intercode_host" {
 }
 
 variable "iam_name_prefix" {
-  type = string
+  description = "The prefix to use for managed IAM roles for the app (e.g. PREFIX-deploy, PREFIX-task, PREFIX-execution)."
+  type        = string
 }
 
 # Every parameter under this path becomes an environment variable of the same name, except the ones left out below.
 # A parameter added later reaches the app at the next apply.
 variable "ssm_path" {
-  type = string
+  description = "The prefix to use for the SSM variables that set Intercode's environment variables."
+  type        = string
 }
 
 variable "cloudwatch_log_group" {
@@ -73,6 +75,9 @@ variable "database" {
     resource_id = string
     # Set when the role is created; later changes are ignored. -1 means no limit.
     connection_limit = optional(number, -1)
+    # What the app's own role is granted on the database
+    privileges      = optional(list(string), ["CONNECT", "TEMPORARY"])
+    prevent_destroy = optional(bool, true)
   })
 }
 

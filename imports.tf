@@ -590,3 +590,43 @@ moved {
   from = module.intercode_staging[0].cloudflare_dns_record.staging_certificate_validation
   to   = module.intercode_staging[0].module.deployment.cloudflare_dns_record.intercode_certificate_validation["*.staging.neilhosting.net"]
 }
+
+moved {
+  from = postgresql_database.production["intercode_production"]
+  to   = module.intercode_production.postgresql_database.app
+}
+
+moved {
+  from = postgresql_grant.production_connect["intercode_production/self"]
+  to   = module.intercode_production.postgresql_grant.connect["intercode_production"]
+}
+
+moved {
+  from = postgresql_grant.production_connect["intercode_production/neiladmin"]
+  to   = module.intercode_production.postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = postgresql_grant.production_public_revoke["intercode_production"]
+  to   = module.intercode_production.postgresql_grant.public_revoke
+}
+
+moved {
+  from = module.intercode_staging[0].postgresql_database.staging
+  to   = module.intercode_staging[0].module.deployment.postgresql_database.app
+}
+
+moved {
+  from = module.intercode_staging[0].postgresql_grant.connect["intercode_staging"]
+  to   = module.intercode_staging[0].module.deployment.postgresql_grant.connect["intercode_staging"]
+}
+
+moved {
+  from = module.intercode_staging[0].postgresql_grant.connect["neiladmin"]
+  to   = module.intercode_staging[0].module.deployment.postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = module.intercode_staging[0].postgresql_grant.public_revoke
+  to   = module.intercode_staging[0].module.deployment.postgresql_grant.public_revoke
+}

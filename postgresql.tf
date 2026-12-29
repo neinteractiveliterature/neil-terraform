@@ -1,11 +1,10 @@
-# Every app database on aws_db_instance.neil_production. All of these predate
-# Terraform management and are imported as-is. Each app connects as a role of
-# the same name, which is the only role (besides neiladmin) granted CONNECT.
+# The app databases on aws_db_instance.neil_production that no module manages (Intercode's and Listmonk's are in their
+# modules, and Cantrip's is in cantrip.tf). All of these predate Terraform management and are imported as-is. Each app
+# connects as a role of the same name, which is the only role (besides neiladmin) granted CONNECT.
 locals {
   production_databases = toset([
     "arisia_furniture_production",
     "glitchtip_production",
-    "intercode_production",
     "intercon_feedback_production",
     "intercon_furniture_production",
     "larp_library_production",

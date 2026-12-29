@@ -6,37 +6,6 @@ locals {
   domain = "staging.neilhosting.net"
 }
 
-# ---------------------------------------------------------------------------
-# Database, on production's server
-# ---------------------------------------------------------------------------
-
-# Owned by the staging role, so that it can restore into the public schema and run migrations
-resource "postgresql_database" "staging" {
-  name  = local.name
-  owner = module.deployment.db_user_name
-}
-
-resource "postgresql_grant" "connect" {
-  for_each = {
-    (local.name) = ["CONNECT", "CREATE", "TEMPORARY"]
-    neiladmin    = ["CONNECT"]
-  }
-
-  database    = postgresql_database.staging.name
-  role        = each.key
-  object_type = "database"
-  privileges  = each.value
-}
-
-resource "postgresql_grant" "public_revoke" {
-  database    = postgresql_database.staging.name
-  role        = "public"
-  object_type = "database"
-  privileges  = []
-
-  depends_on = [postgresql_grant.connect]
-}
-
 # New buckets refuse ACLs, and the module sets one
 resource "aws_s3_bucket_ownership_controls" "uploads" {
   bucket = module.deployment.uploads_bucket_name
@@ -149,6 +118,9 @@ module "deployment" {
     resource_id = var.database_instance.resource_id
     # So that staging can't use up the server's connections
     connection_limit = 80
+    privileges       = ["CONNECT", "CREATE", "TEMPORARY"]
+    # Switching staging off removes the database with everything else
+    prevent_destroy = false
   }
 
   assets = {

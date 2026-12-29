@@ -17,7 +17,6 @@ resource "aws_iam_group_policy" "intercode_production_rds_iam_auth" {
   })
 }
 
-
 resource "random_password" "db_user" {
   length  = 32
   special = false
@@ -51,6 +50,54 @@ resource "postgresql_role" "db_user" {
       skip_drop_role,
     ]
   }
+}
+
+# A new database belongs to the app's role, so that it can restore into the public schema and run migrations. An existing
+# one is left as it is, since changing most of these would destroy and recreate it.
+resource "postgresql_database" "app" {
+  name  = var.database.name
+  owner = postgresql_role.db_user.name
+
+  lifecycle {
+    prevent_destroy = var.database.prevent_destroy
+    ignore_changes = [
+      owner,
+      template,
+      encoding,
+      lc_collate,
+      lc_ctype,
+      tablespace_name,
+      connection_limit,
+      allow_connections,
+      is_template,
+    ]
+  }
+}
+
+# These grants are authoritative, so privileges not listed here are removed. neiladmin is for admin work.
+resource "postgresql_grant" "connect" {
+  for_each = {
+    (var.database.user) = var.database.privileges
+    neiladmin           = ["CONNECT"]
+  }
+
+  database    = postgresql_database.app.name
+  role        = each.key
+  object_type = "database"
+  privileges  = each.value
+
+  depends_on = [postgresql_role.db_user]
+}
+
+# Postgres grants CONNECT on every database to PUBLIC by default, so without this any role on the server could connect
+resource "postgresql_grant" "public_revoke" {
+  database    = postgresql_database.app.name
+  role        = "public"
+  object_type = "database"
+  privileges  = []
+
+  # Grant each role its own CONNECT first so no app loses access mid-apply
+  depends_on = [postgresql_grant.connect]
 }
 
 # Grants rds_iam to the database user, which makes AWS require an IAM
