@@ -1,3 +1,20 @@
+terraform {
+  required_providers {
+    aws = {
+      source = "hashicorp/aws"
+    }
+    cloudflare = {
+      source = "cloudflare/cloudflare"
+    }
+    github = {
+      source = "integrations/github"
+    }
+    sentry = {
+      source = "jianyuan/sentry"
+    }
+  }
+}
+
 locals {
   larp_library_domains = toset([
     "library.interactiveliterature.org",
@@ -7,17 +24,20 @@ locals {
   larp_library_cors_allowed_origins = [for domain in local.larp_library_domains : "https://${domain}"]
 }
 
-resource "aws_s3_bucket" "larp_library_production" {
+data "aws_region" "current" {}
+data "aws_caller_identity" "current" {}
+
+resource "aws_s3_bucket" "larp_library" {
   bucket = "larp-library-production"
 }
 
-resource "aws_s3_bucket_acl" "larp_library_production" {
-  bucket = aws_s3_bucket.larp_library_production.bucket
+resource "aws_s3_bucket_acl" "larp_library" {
+  bucket = aws_s3_bucket.larp_library.bucket
   acl    = "private"
 }
 
-resource "aws_s3_bucket_cors_configuration" "larp_library_production" {
-  bucket = aws_s3_bucket.larp_library_production.bucket
+resource "aws_s3_bucket_cors_configuration" "larp_library" {
+  bucket = aws_s3_bucket.larp_library.bucket
 
   cors_rule {
     allowed_headers = ["Authorization"]
@@ -65,7 +85,7 @@ resource "aws_iam_group_policy" "larp_library_s3" {
         "s3:RestoreObject"
       ],
       "Resource": [
-        "arn:aws:s3:::${aws_s3_bucket.larp_library_production.bucket}/*"
+        "arn:aws:s3:::${aws_s3_bucket.larp_library.bucket}/*"
       ]
     },
     {
@@ -105,23 +125,22 @@ resource "aws_iam_access_key" "larp_library" {
 }
 
 resource "cloudflare_dns_record" "assets_larplibrary_org" {
-  zone_id = module.managed_domains.larplibrary_org.id
+  zone_id = var.larplibrary_org_zone_id
   name    = "assets.larplibrary.org"
   type    = "CNAME"
   content = module.assets_larplibrary_org_cloudfront.cloudfront_distribution.domain_name
   ttl     = 1
 }
 
-
 module "assets_larplibrary_org_cloudfront" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${var.neil_modules_ref}"
 
   domain_name              = "assets.larplibrary.org"
   origin_id                = "larplibrary"
   origin_domain_name       = "www.larplibrary.org"
   origin_protocol_policy   = "https-only"
-  add_security_headers_arn = aws_lambda_function.addSecurityHeaders.qualified_arn
-  zone_id                  = module.managed_domains.larplibrary_org.id
+  add_security_headers_arn = var.add_security_headers_arn
+  zone_id                  = var.larplibrary_org_zone_id
   compress                 = true
 }
 
@@ -143,41 +162,41 @@ resource "github_repository_vulnerability_alerts" "larp_library" {
 resource "github_actions_secret" "larp_library_fly_api_token" {
   repository  = github_repository.larp_library.id
   secret_name = "FLY_API_TOKEN"
-  value       = local.secrets["larp_library_fly_api_token"]
+  value       = var.fly_api_token
 }
 
 # Deploys the app with SST (see the larp_library repo's sst.config.ts and release workflow), the way rotator and gamewrap
 # are deployed. This creates the deploy role the release workflow assumes and the AWS_OIDC_ROLE / CLOUDFLARE_* secrets it
 # reads. "library.interactiveliterature.org" redirects to the app, so SST needs to write that zone as well as larplibrary.org.
 module "larp_library_sst_github_deployment" {
-  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=${local.neil_modules_ref}"
+  source = "github.com/neinteractiveliterature/neil-terraform-modules//sst_github_deployment?ref=${var.neil_modules_ref}"
 
   app_name              = "larp-library"
-  cloudflare_account_id = cloudflare_account.neil.id
+  cloudflare_account_id = var.cloudflare_account_id
   github_repository = {
     name      = github_repository.larp_library.name
     full_name = github_repository.larp_library.full_name
   }
-  oidc_provider_arn = module.github-oidc.oidc_provider_arn
+  oidc_provider_arn = var.github_oidc_provider_arn
   writable_cloudflare_zones = [
-    module.managed_domains.larplibrary_org.id,
-    module.managed_domains.interactiveliterature_org.id,
+    var.larplibrary_org_zone_id,
+    var.interactiveliterature_org_zone_id,
   ]
 }
 
 resource "sentry_project" "larp_library" {
-  organization = sentry_organization.neil.slug
+  organization = var.sentry.organization
 
-  teams    = [sentry_team.neil.slug]
+  teams    = [var.sentry.team]
   name     = "Larp Library"
-  slug     = "larp-library"
+  slug     = var.sentry.project_slug
   platform = "ruby-rails"
 }
 
 resource "github_actions_secret" "larp_library_sentry_org" {
   repository  = github_repository.larp_library.name
   secret_name = "SENTRY_ORG"
-  value       = sentry_organization.neil.slug
+  value       = var.sentry.organization
 }
 
 resource "github_actions_secret" "larp_library_sentry_project" {
@@ -189,21 +208,13 @@ resource "github_actions_secret" "larp_library_sentry_project" {
 resource "github_actions_secret" "larp_library_sentry_auth_token" {
   repository  = github_repository.larp_library.name
   secret_name = "SENTRY_AUTH_TOKEN"
-  value       = var.sentry_auth_token
+  value       = var.sentry.release_token
 }
 
 data "sentry_all_keys" "larp_library" {
-  organization = sentry_organization.neil.slug
+  organization = var.sentry.organization
   project      = sentry_project.larp_library.slug
 }
-
-# larp_library has no chamber/SSM setup (unlike intercode) — it reads plain
-# Fly env vars. SENTRY_DSN/SENTRY_ORGANIZATION_ID/SENTRY_PROJECT_SLUGS are
-# not secret and belong in fly.toml [env]. SENTRY_RELEASE_TOKEN is secret and
-# is not managed here (no fly provider); set it by hand after apply:
-#   flyctl secrets set --app larp-library \
-#     SENTRY_RELEASE_TOKEN=$(tofu output -raw larp_library_sentry_release_token)
-
 
 # The deploy role's own S3 statement is scoped to "larp-library-production-*", which doesn't match this bucket (it has no
 # suffix). SST imports the bucket rather than creating it, so the role needs to read its configuration. Read-only: the
@@ -236,7 +247,7 @@ resource "aws_iam_role_policy" "larp_library_deploy_read_uploads_bucket" {
           "s3:GetBucketObjectLockConfiguration",
           "s3:GetBucketPublicAccessBlock",
         ]
-        Resource = aws_s3_bucket.larp_library_production.arn
+        Resource = aws_s3_bucket.larp_library.arn
       }
     ]
   })
@@ -247,7 +258,7 @@ resource "aws_iam_role_policy" "larp_library_deploy_read_uploads_bucket" {
 # secret_versions (say [2, 1]), apply, and deploy Larp Library. The old secret is accepted for 7 more days, long enough for
 # every session cookie signed with it to have been re-signed or to have expired.
 module "larp_library_better_auth_secret" {
-  source = "./modules/versioned_secret"
+  source = "../versioned_secret"
 
   secret_versions = [1]
 }
@@ -262,23 +273,17 @@ resource "aws_ssm_parameter" "larp_library_better_auth_secret" {
   })
 }
 
-# The rest of Larp Library's production secrets, which its deploy reads from SSM (its sst.config.ts). These values come
-# from Intercode, so each is set by hand as /neil-terraform/larp_library_<name, lowercase> and copied from there. To
-# change one, change that parameter, apply, and deploy Larp Library.
-resource "aws_ssm_parameter" "larp_library_copied_secret" {
-  for_each = toset([
-    "INTERCODE_APP_ID",
-    "INTERCODE_APP_SECRET",
-  ])
+resource "aws_ssm_parameter" "larp_library_secret" {
+  for_each = var.secrets
 
   name  = "/larp-library/production/${each.key}"
   type  = "SecureString"
-  value = local.secrets["larp_library_${lower(each.key)}"]
+  value = each.value
 }
 
 # To rotate the password Larp Library connects with, follow docs/rotating-database-passwords.md.
 module "larp_library_database" {
-  source = "./modules/postgres_database"
+  source = "../postgres_database"
 
   name = "larp_library_production"
   # CREATE is for the drizzle migrator, which runs CREATE SCHEMA IF NOT EXISTS "drizzle" on every deploy
@@ -294,7 +299,7 @@ moved {
 resource "aws_ssm_parameter" "larp_library_database_url" {
   name  = "/larp-library/production/DATABASE_URL"
   type  = "SecureString"
-  value = "postgres://${module.larp_library_database.role_name}:${urlencode(module.larp_library_database.password)}@${module.shared_infrastructure.production_db_endpoint}/${module.larp_library_database.name}?sslmode=require"
+  value = "postgres://${module.larp_library_database.role_name}:${urlencode(module.larp_library_database.password)}@${var.database_endpoint}/${module.larp_library_database.name}?sslmode=require"
 }
 
 # The sst_github_deployment module's policy has no IAM role actions and a log-group statement that doesn't match how the

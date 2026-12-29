@@ -1511,3 +1511,143 @@ moved {
   from = module.www_interactiveliterature_org_sst_github_deployment
   to   = module.neil_website_production.module.www_interactiveliterature_org_sst_github_deployment
 }
+
+moved {
+  from = aws_iam_access_key.larp_library
+  to   = module.larp_library_production.aws_iam_access_key.larp_library
+}
+
+moved {
+  from = aws_iam_group.larp_library
+  to   = module.larp_library_production.aws_iam_group.larp_library
+}
+
+moved {
+  from = aws_iam_user.larp_library
+  to   = module.larp_library_production.aws_iam_user.larp_library
+}
+
+moved {
+  from = aws_iam_user_group_membership.larp_library
+  to   = module.larp_library_production.aws_iam_user_group_membership.larp_library
+}
+
+moved {
+  from = aws_iam_group_policy.larp_library_s3
+  to   = module.larp_library_production.aws_iam_group_policy.larp_library_s3
+}
+
+moved {
+  from = aws_iam_role_policy.larp_library_deploy_read_uploads_bucket
+  to   = module.larp_library_production.aws_iam_role_policy.larp_library_deploy_read_uploads_bucket
+}
+
+moved {
+  from = aws_iam_role_policy.larp_library_deploy_sst_resources
+  to   = module.larp_library_production.aws_iam_role_policy.larp_library_deploy_sst_resources
+}
+
+moved {
+  from = aws_s3_bucket.larp_library_production
+  to   = module.larp_library_production.aws_s3_bucket.larp_library
+}
+
+moved {
+  from = aws_s3_bucket_acl.larp_library_production
+  to   = module.larp_library_production.aws_s3_bucket_acl.larp_library
+}
+
+moved {
+  from = aws_s3_bucket_cors_configuration.larp_library_production
+  to   = module.larp_library_production.aws_s3_bucket_cors_configuration.larp_library
+}
+
+moved {
+  from = aws_ssm_parameter.larp_library_better_auth_secret
+  to   = module.larp_library_production.aws_ssm_parameter.larp_library_better_auth_secret
+}
+
+moved {
+  from = aws_ssm_parameter.larp_library_database_url
+  to   = module.larp_library_production.aws_ssm_parameter.larp_library_database_url
+}
+
+moved {
+  from = aws_ssm_parameter.larp_library_copied_secret
+  to   = module.larp_library_production.aws_ssm_parameter.larp_library_secret
+}
+
+moved {
+  from = cloudflare_dns_record.assets_larplibrary_org
+  to   = module.larp_library_production.cloudflare_dns_record.assets_larplibrary_org
+}
+
+moved {
+  from = github_actions_secret.larp_library_fly_api_token
+  to   = module.larp_library_production.github_actions_secret.larp_library_fly_api_token
+}
+
+moved {
+  from = github_actions_secret.larp_library_sentry_auth_token
+  to   = module.larp_library_production.github_actions_secret.larp_library_sentry_auth_token
+}
+
+moved {
+  from = github_actions_secret.larp_library_sentry_org
+  to   = module.larp_library_production.github_actions_secret.larp_library_sentry_org
+}
+
+moved {
+  from = github_actions_secret.larp_library_sentry_project
+  to   = module.larp_library_production.github_actions_secret.larp_library_sentry_project
+}
+
+moved {
+  from = github_repository.larp_library
+  to   = module.larp_library_production.github_repository.larp_library
+}
+
+moved {
+  from = github_repository_vulnerability_alerts.larp_library
+  to   = module.larp_library_production.github_repository_vulnerability_alerts.larp_library
+}
+
+moved {
+  from = sentry_project.larp_library
+  to   = module.larp_library_production.sentry_project.larp_library
+}
+
+moved {
+  from = module.assets_larplibrary_org_cloudfront
+  to   = module.larp_library_production.module.assets_larplibrary_org_cloudfront
+}
+
+moved {
+  from = module.larp_library_better_auth_secret
+  to   = module.larp_library_production.module.larp_library_better_auth_secret
+}
+
+moved {
+  from = module.larp_library_database
+  to   = module.larp_library_production.module.larp_library_database
+}
+
+moved {
+  from = module.larp_library_sst_github_deployment
+  to   = module.larp_library_production.module.larp_library_sst_github_deployment
+}
+
+moved {
+  from = github_repository.game_wrap
+  to   = module.game_wrap_production.github_repository.game_wrap
+}
+
+moved {
+  from = github_repository_vulnerability_alerts.game_wrap
+  to   = module.game_wrap_production.github_repository_vulnerability_alerts.game_wrap
+}
+
+moved {
+  from = module.gamewrap_sst_github_deployment
+  to   = module.game_wrap_production.module.gamewrap_sst_github_deployment
+}

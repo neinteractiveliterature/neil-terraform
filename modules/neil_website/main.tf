@@ -6,9 +6,6 @@ terraform {
     github = {
       source = "integrations/github"
     }
-    postgresql = {
-      source = "cyrilgdn/postgresql"
-    }
   }
 }
 
