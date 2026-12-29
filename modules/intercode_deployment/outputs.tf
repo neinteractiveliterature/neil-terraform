@@ -24,7 +24,3 @@ output "certificate_arns" {
 output "iam_group_name" {
   value = module.intercode_aws_resources.iam_group_name
 }
-
-output "uploads_bucket_name" {
-  value = module.intercode_aws_resources.s3_bucket_name
-}

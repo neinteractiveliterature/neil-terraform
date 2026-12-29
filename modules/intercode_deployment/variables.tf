@@ -53,6 +53,12 @@ variable "turnstile" {
   default  = null
 }
 
+variable "email_simulator_only" {
+  description = "Whether the app may only send email to Amazon's mailbox simulator, for deployments that hold real people's data but must not email them."
+  type        = bool
+  default     = false
+}
+
 variable "cluster" {
   description = "The ECS cluster that the services run on."
   type = object({

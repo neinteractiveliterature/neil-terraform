@@ -655,3 +655,14 @@ moved {
   from = module.intercode_staging[0].module.sentry
   to   = module.intercode_staging[0].module.deployment.module.sentry
 }
+
+moved {
+  from = module.intercode_staging[0].aws_s3_bucket_ownership_controls.uploads
+  to   = module.intercode_staging[0].module.deployment.module.intercode_aws_resources.aws_s3_bucket_ownership_controls.uploads
+}
+
+# The policy is renamed, so it is replaced
+moved {
+  from = module.intercode_staging[0].aws_iam_group_policy.guardrails
+  to   = module.intercode_staging[0].module.deployment.aws_iam_group_policy.email_simulator_only[0]
+}

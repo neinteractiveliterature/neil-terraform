@@ -6,47 +6,6 @@ locals {
   domain = "staging.neilhosting.net"
 }
 
-# New buckets refuse ACLs, and the module sets one
-resource "aws_s3_bucket_ownership_controls" "uploads" {
-  bucket = module.deployment.uploads_bucket_name
-
-  rule {
-    object_ownership = "BucketOwnerPreferred"
-  }
-}
-
-# Staging holds a copy of real attendee data, so it may only email Amazon's simulator, and may not touch production's
-# scheduled rules (which the module's policy would otherwise allow)
-resource "aws_iam_group_policy" "guardrails" {
-  name  = "staging-guardrails"
-  group = module.deployment.iam_group_name
-
-  policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [
-      {
-        Sid       = "OnlyEmailTheSimulator"
-        Effect    = "Deny"
-        Action    = ["ses:SendEmail", "ses:SendRawEmail"]
-        Resource  = "*"
-        Condition = { "ForAnyValue:StringNotLike" = { "ses:Recipients" = "*@simulator.amazonses.com" } }
-      },
-      {
-        Sid      = "NoBounces"
-        Effect   = "Deny"
-        Action   = "ses:SendBounce"
-        Resource = "*"
-      },
-      {
-        Sid      = "LeaveProductionRulesAlone"
-        Effect   = "Deny"
-        Action   = ["events:PutRule", "events:PutTargets"]
-        Resource = "arn:aws:events:*:${data.aws_caller_identity.current.account_id}:rule/*intercode_production*"
-      },
-    ]
-  })
-}
-
 # ---------------------------------------------------------------------------
 # Services
 # ---------------------------------------------------------------------------
@@ -64,6 +23,8 @@ module "deployment" {
   iam_name_prefix          = "intercode-staging-ecs"
   ssm_path                 = "/${local.name}"
   alarm_email_destinations = var.alarm_email_destinations
+  # Staging holds a copy of real attendee data
+  email_simulator_only = true
 
   uploads = {
     bucket_name        = "neil-intercode-staging-uploads"
