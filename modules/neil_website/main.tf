@@ -67,70 +67,12 @@ output "www_interactiveliterature_org_smtp_url" {
   value     = module.www_interactiveliterature_org_sst_github_deployment.smtp_url
 }
 
-# The website's database role. It predates Terraform management (only its
-# database is imported in databases.tf), so import it and take over just the
-# password, like intercode_production does. The password is also an SST secret
-# on the website (DATABASE_URL); Terraform cannot write that, so after changing
-# it here set the secret from the output below and redeploy the site.
-resource "random_password" "www_interactiveliterature_org_production_db" {
-  length  = 32
-  special = false
-}
+# The website's database. Its password is also an SST secret on the website (DATABASE_URL); Terraform cannot write that,
+# so after changing it here set the secret from the database URL output and redeploy the site.
+module "database" {
+  source = "../postgres_database"
 
-resource "postgresql_role" "www_interactiveliterature_org_production" {
-  name     = "www_interactiveliterature_org_production"
-  login    = true
-  password = random_password.www_interactiveliterature_org_production_db.result
-
-  # Only take over login/password; leave every other already-set attribute
-  # exactly as it is so import can't reset something on the live role.
-  lifecycle {
-    ignore_changes = [
-      superuser,
-      create_database,
-      create_role,
-      replication,
-      bypass_row_level_security,
-      inherit,
-      connection_limit,
-      search_path,
-      valid_until,
-      statement_timeout,
-      roles,
-      skip_reassign_owned,
-      skip_drop_role,
-    ]
-  }
-}
-
-resource "postgresql_database" "app" {
-  name  = "www_interactiveliterature_org_production"
-  owner = postgresql_role.www_interactiveliterature_org_production.name
-
-  lifecycle {
-    prevent_destroy = true
-  }
-}
-
-# CREATE is for the drizzle migrator, which runs CREATE SCHEMA IF NOT EXISTS "drizzle" on every deploy
-resource "postgresql_grant" "connect" {
-  for_each = {
-    (postgresql_role.www_interactiveliterature_org_production.name) = ["CONNECT", "CREATE", "TEMPORARY"]
-    neiladmin                                                       = ["CONNECT"]
-  }
-
-  database    = postgresql_database.app.name
-  role        = each.key
-  object_type = "database"
-  privileges  = each.value
-}
-
-# Postgres grants CONNECT on every database to PUBLIC by default
-resource "postgresql_grant" "public_revoke" {
-  database    = postgresql_database.app.name
-  role        = "public"
-  object_type = "database"
-  privileges  = []
-
-  depends_on = [postgresql_grant.connect]
+  name = "www_interactiveliterature_org_production"
+  # CREATE is for the drizzle migrator, which runs CREATE SCHEMA IF NOT EXISTS "drizzle" on every deploy
+  privileges = ["CONNECT", "CREATE", "TEMPORARY"]
 }

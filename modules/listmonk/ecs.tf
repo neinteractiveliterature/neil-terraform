@@ -44,6 +44,9 @@ resource "aws_iam_role_policy" "listmonk_ecs_execution" {
 }
 
 resource "aws_ecs_task_definition" "listmonk" {
+  # So that a task started for a rotated password can't read the old one
+  depends_on = [aws_ssm_parameter.listmonk_db_password]
+
   family                   = "listmonk_production"
   requires_compatibilities = ["EC2"]
   network_mode             = "bridge"
@@ -69,8 +72,8 @@ resource "aws_ecs_task_definition" "listmonk" {
         LISTMONK_app__address = "0.0.0.0:8080"
         LISTMONK_db__host     = var.db_host
         LISTMONK_db__port     = tostring(var.db_port)
-        LISTMONK_db__user     = "listmonk_production"
-        LISTMONK_db__database = "listmonk_production"
+        LISTMONK_db__user     = module.database.role_name
+        LISTMONK_db__database = module.database.name
         LISTMONK_db__ssl_mode = "require"
       } : { name = name, value = value }
     ]

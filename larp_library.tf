@@ -276,50 +276,13 @@ resource "aws_ssm_parameter" "larp_library_copied_secret" {
   value = local.secrets["larp_library_${lower(each.key)}"]
 }
 
-# The database itself and its grants are in databases.tf. The password that was already in use was imported rather than
-# generated (tofu import random_password.larp_library_production_db <password>). To rotate it, replace the
-# random_password (tofu apply -replace=random_password.larp_library_production_db), which takes effect immediately, while
-# the app keeps the one it was deployed with: deploy Larp Library straight after applying.
-resource "random_password" "larp_library_production_db" {
-  length  = 32
-  special = false
+# To rotate the password Larp Library connects with, follow docs/rotating-database-passwords.md.
+module "larp_library_database" {
+  source = "./modules/postgres_database"
 
-  # The imported password needn't match these, and mustn't be regenerated over it
-  lifecycle {
-    ignore_changes = [length, special]
-  }
-}
-
-import {
-  to = postgresql_role.larp_library_production
-  id = "larp_library_production"
-}
-
-resource "postgresql_role" "larp_library_production" {
-  name     = "larp_library_production"
-  login    = true
-  password = random_password.larp_library_production_db.result
-
-  # Only take over login/password; leave every other already-set attribute
-  # exactly as it is so import can't reset something on the live role.
-  lifecycle {
-    prevent_destroy = true
-    ignore_changes = [
-      superuser,
-      create_database,
-      create_role,
-      replication,
-      bypass_row_level_security,
-      inherit,
-      connection_limit,
-      search_path,
-      valid_until,
-      statement_timeout,
-      roles,
-      skip_reassign_owned,
-      skip_drop_role,
-    ]
-  }
+  name = "larp_library_production"
+  # CREATE is for the drizzle migrator, which runs CREATE SCHEMA IF NOT EXISTS "drizzle" on every deploy
+  privileges = ["CONNECT", "CREATE", "TEMPORARY"]
 }
 
 # The parameter was one of the copied secrets above until its value was generated here
@@ -331,7 +294,7 @@ moved {
 resource "aws_ssm_parameter" "larp_library_database_url" {
   name  = "/larp-library/production/DATABASE_URL"
   type  = "SecureString"
-  value = "postgres://${postgresql_role.larp_library_production.name}:${urlencode(random_password.larp_library_production_db.result)}@${module.shared_infrastructure.production_db_endpoint}/${postgresql_database.production["larp_library_production"].name}?sslmode=require"
+  value = "postgres://${module.larp_library_database.role_name}:${urlencode(module.larp_library_database.password)}@${module.shared_infrastructure.production_db_endpoint}/${module.larp_library_database.name}?sslmode=require"
 }
 
 # The sst_github_deployment module's policy has no IAM role actions and a log-group statement that doesn't match how the

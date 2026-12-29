@@ -2,5 +2,5 @@
 # expects (the RDS CA bundle ships with the migrator in drizzle/).
 output "www_interactiveliterature_org_production_database_url" {
   sensitive = true
-  value     = "postgres://${postgresql_role.www_interactiveliterature_org_production.name}:${random_password.www_interactiveliterature_org_production_db.result}@${var.database_endpoint}/${postgresql_database.app.name}?sslrootcert=drizzle/rds-global-bundle.pem"
+  value     = "postgres://${module.database.role_name}:${module.database.password}@${var.database_endpoint}/${module.database.name}?sslrootcert=drizzle/rds-global-bundle.pem"
 }

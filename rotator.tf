@@ -304,50 +304,13 @@ resource "aws_ssm_parameter" "rotator_sentry_dsn" {
   value = data.sentry_key.rotator.dsn["public"]
 }
 
-# The database itself and its grants are in databases.tf. The password that was already in use was imported rather than
-# generated (tofu import random_password.rotator_production_db <password>). To rotate it, replace the random_password
-# (tofu apply -replace=random_password.rotator_production_db), which takes effect immediately, while the app keeps the one
-# it was deployed with: deploy Rotator straight after applying.
-resource "random_password" "rotator_production_db" {
-  length  = 32
-  special = false
+# To rotate the password Rotator connects with, follow docs/rotating-database-passwords.md.
+module "rotator_database" {
+  source = "./modules/postgres_database"
 
-  # The imported password needn't match these, and mustn't be regenerated over it
-  lifecycle {
-    ignore_changes = [length, special]
-  }
-}
-
-import {
-  to = postgresql_role.rotator_production
-  id = "rotator_production"
-}
-
-resource "postgresql_role" "rotator_production" {
-  name     = "rotator_production"
-  login    = true
-  password = random_password.rotator_production_db.result
-
-  # Only take over login/password; leave every other already-set attribute
-  # exactly as it is so import can't reset something on the live role.
-  lifecycle {
-    prevent_destroy = true
-    ignore_changes = [
-      superuser,
-      create_database,
-      create_role,
-      replication,
-      bypass_row_level_security,
-      inherit,
-      connection_limit,
-      search_path,
-      valid_until,
-      statement_timeout,
-      roles,
-      skip_reassign_owned,
-      skip_drop_role,
-    ]
-  }
+  name = "rotator_production"
+  # CREATE is for the drizzle migrator, which runs CREATE SCHEMA IF NOT EXISTS "drizzle" on every deploy
+  privileges = ["CONNECT", "CREATE", "TEMPORARY"]
 }
 
 # The parameter was one of the copied secrets above until its value was generated here
@@ -359,5 +322,5 @@ moved {
 resource "aws_ssm_parameter" "rotator_database_url" {
   name  = "/rotator/production/DATABASE_URL"
   type  = "SecureString"
-  value = "postgres://${postgresql_role.rotator_production.name}:${random_password.rotator_production_db.result}@${module.shared_infrastructure.production_db_endpoint}/${postgresql_database.production["rotator_production"].name}?sslrootcert=rds-global-bundle.pem"
+  value = "postgres://${module.rotator_database.role_name}:${module.rotator_database.password}@${module.shared_infrastructure.production_db_endpoint}/${module.rotator_database.name}?sslrootcert=rds-global-bundle.pem"
 }

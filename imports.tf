@@ -713,6 +713,351 @@ moved {
 }
 
 moved {
+  from = module.intercode_production.random_password.db_user
+  to   = module.intercode_production.module.database.module.password[0].random_password.this["1"]
+}
+
+moved {
+  from = module.intercode_production.postgresql_role.db_user
+  to   = module.intercode_production.module.database.postgresql_role.this[0]
+}
+
+moved {
+  from = module.intercode_production.postgresql_database.app
+  to   = module.intercode_production.module.database.postgresql_database.this
+}
+
+moved {
+  from = module.intercode_production.postgresql_grant.connect["intercode_production"]
+  to   = module.intercode_production.module.database.postgresql_grant.connect["intercode_production"]
+}
+
+moved {
+  from = module.intercode_production.postgresql_grant.connect["neiladmin"]
+  to   = module.intercode_production.module.database.postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = module.intercode_production.postgresql_grant.public_revoke
+  to   = module.intercode_production.module.database.postgresql_grant.public_revoke
+}
+
+moved {
+  from = module.intercode_production.postgresql_grant_role.db_user_rds_iam
+  to   = module.intercode_production.module.database.postgresql_grant_role.rds_iam[0]
+}
+
+moved {
+  from = module.intercode_staging_deployment[0].random_password.db_user
+  to   = module.intercode_staging_deployment[0].module.database.module.password[0].random_password.this["1"]
+}
+
+moved {
+  from = module.intercode_staging_deployment[0].postgresql_role.db_user
+  to   = module.intercode_staging_deployment[0].module.database.postgresql_role.this[0]
+}
+
+moved {
+  from = module.intercode_staging_deployment[0].postgresql_database.app
+  to   = module.intercode_staging_deployment[0].module.database.postgresql_database.this
+}
+
+moved {
+  from = module.intercode_staging_deployment[0].postgresql_grant.connect["intercode_staging"]
+  to   = module.intercode_staging_deployment[0].module.database.postgresql_grant.connect["intercode_staging"]
+}
+
+moved {
+  from = module.intercode_staging_deployment[0].postgresql_grant.connect["neiladmin"]
+  to   = module.intercode_staging_deployment[0].module.database.postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = module.intercode_staging_deployment[0].postgresql_grant.public_revoke
+  to   = module.intercode_staging_deployment[0].module.database.postgresql_grant.public_revoke
+}
+
+moved {
+  from = module.intercode_staging_deployment[0].postgresql_grant_role.db_user_rds_iam
+  to   = module.intercode_staging_deployment[0].module.database.postgresql_grant_role.rds_iam[0]
+}
+
+moved {
+  from = module.listmonk_production.random_password.listmonk
+  to   = module.listmonk_production.module.database.module.password[0].random_password.this["1"]
+}
+
+moved {
+  from = module.listmonk_production.postgresql_role.listmonk
+  to   = module.listmonk_production.module.database.postgresql_role.this[0]
+}
+
+moved {
+  from = module.listmonk_production.postgresql_database.listmonk
+  to   = module.listmonk_production.module.database.postgresql_database.this
+}
+
+moved {
+  from = module.listmonk_production.postgresql_grant.listmonk_connect["listmonk_production"]
+  to   = module.listmonk_production.module.database.postgresql_grant.connect["listmonk_production"]
+}
+
+moved {
+  from = module.listmonk_production.postgresql_grant.listmonk_connect["neiladmin"]
+  to   = module.listmonk_production.module.database.postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = module.listmonk_production.postgresql_grant.listmonk_public_revoke
+  to   = module.listmonk_production.module.database.postgresql_grant.public_revoke
+}
+
+moved {
+  from = module.neil_website_production.random_password.www_interactiveliterature_org_production_db
+  to   = module.neil_website_production.module.database.module.password[0].random_password.this["1"]
+}
+
+moved {
+  from = module.neil_website_production.postgresql_role.www_interactiveliterature_org_production
+  to   = module.neil_website_production.module.database.postgresql_role.this[0]
+}
+
+moved {
+  from = module.neil_website_production.postgresql_database.app
+  to   = module.neil_website_production.module.database.postgresql_database.this
+}
+
+moved {
+  from = module.neil_website_production.postgresql_grant.connect["www_interactiveliterature_org_production"]
+  to   = module.neil_website_production.module.database.postgresql_grant.connect["www_interactiveliterature_org_production"]
+}
+
+moved {
+  from = module.neil_website_production.postgresql_grant.connect["neiladmin"]
+  to   = module.neil_website_production.module.database.postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = module.neil_website_production.postgresql_grant.public_revoke
+  to   = module.neil_website_production.module.database.postgresql_grant.public_revoke
+}
+
+moved {
+  from = random_password.cantrip_production_db
+  to   = module.cantrip_database.module.password[0].random_password.this["1"]
+}
+
+moved {
+  from = postgresql_role.cantrip_production
+  to   = module.cantrip_database.postgresql_role.this[0]
+}
+
+moved {
+  from = postgresql_database.cantrip_production
+  to   = module.cantrip_database.postgresql_database.this
+}
+
+moved {
+  from = postgresql_grant.cantrip_production_connect["cantrip_production"]
+  to   = module.cantrip_database.postgresql_grant.connect["cantrip_production"]
+}
+
+moved {
+  from = postgresql_grant.cantrip_production_connect["neiladmin"]
+  to   = module.cantrip_database.postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = postgresql_grant.cantrip_production_public_revoke
+  to   = module.cantrip_database.postgresql_grant.public_revoke
+}
+
+moved {
+  from = random_password.rotator_production_db
+  to   = module.rotator_database.module.password[0].random_password.this["1"]
+}
+
+moved {
+  from = postgresql_role.rotator_production
+  to   = module.rotator_database.postgresql_role.this[0]
+}
+
+moved {
+  from = postgresql_database.production["rotator_production"]
+  to   = module.rotator_database.postgresql_database.this
+}
+
+moved {
+  from = postgresql_grant.production_public_revoke["rotator_production"]
+  to   = module.rotator_database.postgresql_grant.public_revoke
+}
+
+moved {
+  from = postgresql_grant.production_connect["rotator_production/self"]
+  to   = module.rotator_database.postgresql_grant.connect["rotator_production"]
+}
+
+moved {
+  from = postgresql_grant.production_connect["rotator_production/neiladmin"]
+  to   = module.rotator_database.postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = random_password.larp_library_production_db
+  to   = module.larp_library_database.module.password[0].random_password.this["1"]
+}
+
+moved {
+  from = postgresql_role.larp_library_production
+  to   = module.larp_library_database.postgresql_role.this[0]
+}
+
+moved {
+  from = postgresql_database.production["larp_library_production"]
+  to   = module.larp_library_database.postgresql_database.this
+}
+
+moved {
+  from = postgresql_grant.production_public_revoke["larp_library_production"]
+  to   = module.larp_library_database.postgresql_grant.public_revoke
+}
+
+moved {
+  from = postgresql_grant.production_connect["larp_library_production/self"]
+  to   = module.larp_library_database.postgresql_grant.connect["larp_library_production"]
+}
+
+moved {
+  from = postgresql_grant.production_connect["larp_library_production/neiladmin"]
+  to   = module.larp_library_database.postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = postgresql_database.production["arisia_furniture_production"]
+  to   = module.production_database["arisia_furniture_production"].postgresql_database.this
+}
+
+moved {
+  from = postgresql_grant.production_connect["arisia_furniture_production/self"]
+  to   = module.production_database["arisia_furniture_production"].postgresql_grant.connect["arisia_furniture_production"]
+}
+
+moved {
+  from = postgresql_grant.production_connect["arisia_furniture_production/neiladmin"]
+  to   = module.production_database["arisia_furniture_production"].postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = postgresql_grant.production_public_revoke["arisia_furniture_production"]
+  to   = module.production_database["arisia_furniture_production"].postgresql_grant.public_revoke
+}
+
+moved {
+  from = postgresql_database.production["glitchtip_production"]
+  to   = module.production_database["glitchtip_production"].postgresql_database.this
+}
+
+moved {
+  from = postgresql_grant.production_connect["glitchtip_production/self"]
+  to   = module.production_database["glitchtip_production"].postgresql_grant.connect["glitchtip_production"]
+}
+
+moved {
+  from = postgresql_grant.production_connect["glitchtip_production/neiladmin"]
+  to   = module.production_database["glitchtip_production"].postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = postgresql_grant.production_public_revoke["glitchtip_production"]
+  to   = module.production_database["glitchtip_production"].postgresql_grant.public_revoke
+}
+
+moved {
+  from = postgresql_database.production["intercon_feedback_production"]
+  to   = module.production_database["intercon_feedback_production"].postgresql_database.this
+}
+
+moved {
+  from = postgresql_grant.production_connect["intercon_feedback_production/self"]
+  to   = module.production_database["intercon_feedback_production"].postgresql_grant.connect["intercon_feedback_production"]
+}
+
+moved {
+  from = postgresql_grant.production_connect["intercon_feedback_production/neiladmin"]
+  to   = module.production_database["intercon_feedback_production"].postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = postgresql_grant.production_public_revoke["intercon_feedback_production"]
+  to   = module.production_database["intercon_feedback_production"].postgresql_grant.public_revoke
+}
+
+moved {
+  from = postgresql_database.production["intercon_furniture_production"]
+  to   = module.production_database["intercon_furniture_production"].postgresql_database.this
+}
+
+moved {
+  from = postgresql_grant.production_connect["intercon_furniture_production/self"]
+  to   = module.production_database["intercon_furniture_production"].postgresql_grant.connect["intercon_furniture_production"]
+}
+
+moved {
+  from = postgresql_grant.production_connect["intercon_furniture_production/neiladmin"]
+  to   = module.production_database["intercon_furniture_production"].postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = postgresql_grant.production_public_revoke["intercon_furniture_production"]
+  to   = module.production_database["intercon_furniture_production"].postgresql_grant.public_revoke
+}
+
+moved {
+  from = postgresql_database.production["tapestries_furniture_production"]
+  to   = module.production_database["tapestries_furniture_production"].postgresql_database.this
+}
+
+moved {
+  from = postgresql_grant.production_connect["tapestries_furniture_production/self"]
+  to   = module.production_database["tapestries_furniture_production"].postgresql_grant.connect["tapestries_furniture_production"]
+}
+
+moved {
+  from = postgresql_grant.production_connect["tapestries_furniture_production/neiladmin"]
+  to   = module.production_database["tapestries_furniture_production"].postgresql_grant.connect["neiladmin"]
+}
+
+moved {
+  from = postgresql_grant.production_public_revoke["tapestries_furniture_production"]
+  to   = module.production_database["tapestries_furniture_production"].postgresql_grant.public_revoke
+}
+
+moved {
+  from = postgresql_grant.production_public_revoke["postgres"]
+  to   = postgresql_grant.postgres_public_revoke
+}
+
+moved {
+  from = random_password.rotator_better_auth
+  to   = module.rotator_better_auth_secret.random_password.this
+}
+
+moved {
+  from = time_offset.rotator_better_auth_previous_expiry
+  to   = module.rotator_better_auth_secret.time_offset.previous_expiry
+}
+
+moved {
+  from = random_password.larp_library_better_auth
+  to   = module.larp_library_better_auth_secret.random_password.this
+}
+
+moved {
+  from = time_offset.larp_library_better_auth_previous_expiry
+  to   = module.larp_library_better_auth_secret.time_offset.previous_expiry
+}
+
+moved {
   from = cloudflare_dns_record.interactiveliterature_org_intercode_cname
   to   = cloudflare_dns_record.intercode_docs_site_cname
 }
@@ -1165,24 +1510,4 @@ moved {
 moved {
   from = module.www_interactiveliterature_org_sst_github_deployment
   to   = module.neil_website_production.module.www_interactiveliterature_org_sst_github_deployment
-}
-
-moved {
-  from = random_password.rotator_better_auth
-  to   = module.rotator_better_auth_secret.random_password.this
-}
-
-moved {
-  from = time_offset.rotator_better_auth_previous_expiry
-  to   = module.rotator_better_auth_secret.time_offset.previous_expiry
-}
-
-moved {
-  from = random_password.larp_library_better_auth
-  to   = module.larp_library_better_auth_secret.random_password.this
-}
-
-moved {
-  from = time_offset.larp_library_better_auth_previous_expiry
-  to   = module.larp_library_better_auth_secret.time_offset.previous_expiry
 }
