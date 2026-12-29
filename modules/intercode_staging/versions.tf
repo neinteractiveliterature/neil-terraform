@@ -12,9 +12,6 @@ terraform {
     random = {
       source = "hashicorp/random"
     }
-    sentry = {
-      source = "jianyuan/sentry"
-    }
   }
 }
 

@@ -1,14 +1,3 @@
-module "intercode_sentry" {
-  source = "https://github.com/neinteractiveliterature/intercode/archive/${local.intercode_ref}.tar.gz//intercode-${local.intercode_ref}/terraform/modules/sentry"
-
-  ssm_name             = "intercode_production"
-  organization         = sentry_organization.neil.slug
-  project              = sentry_project.intercode.slug
-  release_token        = local.secrets["intercode_sentry_release_token"]
-  traces_sample_rate   = "1.0"
-  profiles_sample_rate = "1.0"
-}
-
 resource "github_repository" "intercode" {
   name        = "intercode"
   description = "The future of convention web applications"
@@ -37,15 +26,6 @@ resource "github_repository_pages" "intercode" {
 
 resource "github_repository_vulnerability_alerts" "intercode" {
   repository = github_repository.intercode.name
-}
-
-resource "sentry_project" "intercode" {
-  organization = sentry_organization.neil.slug
-
-  teams    = [sentry_team.neil.slug]
-  name     = "intercode"
-  slug     = "intercode"
-  platform = "ruby-rails"
 }
 
 data "sentry_organization_integration" "slack" {
@@ -87,6 +67,13 @@ module "intercode_production" {
     account_sid = local.secrets["intercode_twilio_account_sid"]
     auth_token  = local.secrets["intercode_twilio_auth_token"]
     sms_number  = module.shared_infrastructure.neil_010_phone_number
+  }
+
+  sentry = {
+    organization  = sentry_organization.neil.slug
+    team          = sentry_team.neil.slug
+    project_slug  = "intercode"
+    release_token = local.secrets["intercode_sentry_release_token"]
   }
 
   stripe = {
@@ -132,12 +119,8 @@ module "intercode_production" {
     # Lets the app's autoscaler set how many tasks each service runs
     autoscaling = true
     # Tasks read their SSM parameters when they start, so replace them when a module changes one
-    extra_secret_arns = merge(
-      module.intercode_sentry.ssm_parameter_arns,
-      module.forwardemail_receiving.ssm_parameter_arns,
-    )
+    extra_secret_arns = module.forwardemail_receiving.ssm_parameter_arns
     triggers = {
-      sentry_version       = module.intercode_sentry.ssm_parameters_version
       forwardemail_version = module.forwardemail_receiving.ssm_parameters_version
     }
   }

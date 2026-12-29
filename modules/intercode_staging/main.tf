@@ -47,27 +47,6 @@ resource "aws_iam_group_policy" "guardrails" {
   })
 }
 
-resource "sentry_project" "staging" {
-  organization = var.sentry_organization
-
-  teams    = [var.sentry_team]
-  name     = "intercode-staging"
-  slug     = "intercode-staging"
-  platform = "ruby-rails"
-}
-
-module "sentry" {
-  source = "https://github.com/neinteractiveliterature/intercode/archive/${var.intercode_ref}.tar.gz//intercode-${var.intercode_ref}/terraform/modules/sentry"
-
-  ssm_name     = local.name
-  organization = var.sentry_organization
-  # The id is the slug, but unknown until the project exists, which puts off reading its keys until then
-  project              = sentry_project.staging.id
-  release_token        = var.sentry_release_token
-  traces_sample_rate   = "1.0"
-  profiles_sample_rate = "1.0"
-}
-
 # ---------------------------------------------------------------------------
 # Services
 # ---------------------------------------------------------------------------
@@ -90,6 +69,13 @@ module "deployment" {
     bucket_name        = "neil-intercode-staging-uploads"
     domain_name        = "uploads.staging.neilhosting.net"
     cloudflare_zone_id = var.cloudflare_zone_id
+  }
+
+  sentry = {
+    organization  = var.sentry_organization
+    team          = var.sentry_team
+    project_slug  = "intercode-staging"
+    release_token = var.sentry_release_token
   }
 
   cluster = {
@@ -129,13 +115,9 @@ module "deployment" {
 
   service = {
     # Nothing runs until the database has been loaded and scrubbed; then set the counts with "aws ecs update-service"
-    web_count         = 0
-    worker_count      = 0
-    autoscaling       = true
-    extra_secret_arns = module.sentry.ssm_parameter_arns
-    triggers = {
-      sentry_version = module.sentry.ssm_parameters_version
-    }
+    web_count    = 0
+    worker_count = 0
+    autoscaling  = true
     # Keeps staging's queues and scheduled rules apart from production's
     extra_environment = {
       QUEUE_NAME_PREFIX = local.name

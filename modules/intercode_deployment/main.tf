@@ -16,6 +16,9 @@ terraform {
     postgresql = {
       source = "cyrilgdn/postgresql"
     }
+    sentry = {
+      source = "jianyuan/sentry"
+    }
     stripe = {
       source = "stripe/stripe"
     }

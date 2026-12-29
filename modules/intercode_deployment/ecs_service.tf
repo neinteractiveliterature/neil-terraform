@@ -103,7 +103,11 @@ resource "aws_ecs_task_definition" "intercode" {
       { name = name, value = value }
     ]
     secrets = [
-      for name, arn in merge(module.intercode_aws_resources.ssm_parameter_arns, var.service.extra_secret_arns) :
+      for name, arn in merge(
+        module.intercode_aws_resources.ssm_parameter_arns,
+        module.sentry.ssm_parameter_arns,
+        var.service.extra_secret_arns,
+      ) :
       { name = name, valueFrom = arn }
       if !contains(var.service.omitted_parameters, name)
     ]
@@ -151,6 +155,7 @@ resource "aws_ecs_service" "intercode" {
   force_new_deployment = true
   triggers = merge({
     aws_resources_version = module.intercode_aws_resources.ssm_parameters_version
+    sentry_version        = module.sentry.ssm_parameters_version
   }, var.service.triggers)
 
   capacity_provider_strategy {

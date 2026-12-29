@@ -635,3 +635,23 @@ moved {
   from = module.intercode_production.cloudflare_turnstile_widget.intercode
   to   = module.intercode_production.cloudflare_turnstile_widget.intercode[0]
 }
+
+moved {
+  from = sentry_project.intercode
+  to   = module.intercode_production.sentry_project.intercode
+}
+
+moved {
+  from = module.intercode_sentry
+  to   = module.intercode_production.module.sentry
+}
+
+moved {
+  from = module.intercode_staging[0].sentry_project.staging
+  to   = module.intercode_staging[0].module.deployment.sentry_project.intercode
+}
+
+moved {
+  from = module.intercode_staging[0].module.sentry
+  to   = module.intercode_staging[0].module.deployment.module.sentry
+}

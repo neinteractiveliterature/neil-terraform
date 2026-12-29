@@ -133,13 +133,23 @@ variable "service" {
     web_count          = number
     worker_count       = number
     autoscaling        = bool
-    triggers           = map(string)
+    triggers           = optional(map(string), {})
     image              = optional(string, "ghcr.io/neinteractiveliterature/intercode:latest")
     extra_environment  = optional(map(string), {})
     omitted_parameters = optional(list(string), [])
     # SSM parameters that other modules manage, as a map of environment variable name to ARN. The app gets these and the
     # ones this module manages, less those omitted. Any other parameter under ssm_path doesn't reach it.
     extra_secret_arns = optional(map(string), {})
+  })
+}
+
+variable "sentry" {
+  description = "The Sentry project to create for the app's errors."
+  type = object({
+    organization  = string
+    team          = string
+    project_slug  = string
+    release_token = string
   })
 }
 
