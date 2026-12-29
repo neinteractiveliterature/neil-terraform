@@ -257,25 +257,13 @@ resource "aws_iam_role_policy" "rotator_deploy_sst_resources" {
   })
 }
 
-# BETTER_AUTH_SECRET, which signs session cookies. These are the versions the app is given, current one first. To rotate,
-# put a new number in front (say [2, 1]), apply, and deploy Rotator. The old secret is accepted for 7 more days.
-locals {
-  rotator_better_auth_secret_versions = [1]
-}
+# BETTER_AUTH_SECRET, which signs session cookies. To rotate, put a new number in front of
+# secret_versions (say [2, 1]), apply, and deploy Rotator. The old secret is accepted for 7 more days, long enough for
+# every session cookie signed with it to have been re-signed or to have expired.
+module "rotator_better_auth_secret" {
+  source = "./modules/versioned_secret"
 
-resource "random_password" "rotator_better_auth" {
-  for_each = toset([for version in local.rotator_better_auth_secret_versions : tostring(version)])
-
-  length  = 48
-  special = false
-}
-
-# When the version before each one stops being accepted: long enough after this one appears for every session cookie
-# signed with the old secret to have been re-signed or to have expired
-resource "time_offset" "rotator_better_auth_previous_expiry" {
-  for_each = toset(keys(random_password.rotator_better_auth))
-
-  offset_days = 7
+  secret_versions = [1]
 }
 
 resource "aws_ssm_parameter" "rotator_better_auth_secret" {
@@ -283,13 +271,8 @@ resource "aws_ssm_parameter" "rotator_better_auth_secret" {
   type = "SecureString"
   # The current secret, then each older one with when it expires, which the app enforces
   value = jsonencode({
-    current = random_password.rotator_better_auth[tostring(local.rotator_better_auth_secret_versions[0])].result
-    previous = [
-      for index, version in local.rotator_better_auth_secret_versions : {
-        secret    = random_password.rotator_better_auth[tostring(version)].result
-        expiresAt = time_offset.rotator_better_auth_previous_expiry[tostring(local.rotator_better_auth_secret_versions[index - 1])].rfc3339
-      } if index > 0
-    ]
+    current  = module.rotator_better_auth_secret.current
+    previous = [for old in module.rotator_better_auth_secret.previous : { secret = old.secret, expiresAt = old.expires_at }]
   })
 }
 

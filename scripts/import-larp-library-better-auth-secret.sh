@@ -18,8 +18,8 @@ case $secret in
 esac
 
 # The import prints the value, so discard all of its output
-if tofu -chdir="$infra" import 'random_password.larp_library_better_auth["1"]' "$secret" >/dev/null 2>&1; then
-  echo "Imported the secret. tofu plan must not create any random_password.larp_library_better_auth."
+if tofu -chdir="$infra" import 'module.larp_library_better_auth_secret.random_password.this["1"]' "$secret" >/dev/null 2>&1; then
+  echo "Imported the secret. tofu plan must not create a password in module.larp_library_better_auth_secret."
 else
   echo "Import failed. Are the other secrets copied, are you signed in to AWS, and is it not already imported?" >&2
   exit 1

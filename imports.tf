@@ -1166,3 +1166,23 @@ moved {
   from = module.www_interactiveliterature_org_sst_github_deployment
   to   = module.neil_website_production.module.www_interactiveliterature_org_sst_github_deployment
 }
+
+moved {
+  from = random_password.rotator_better_auth
+  to   = module.rotator_better_auth_secret.random_password.this
+}
+
+moved {
+  from = time_offset.rotator_better_auth_previous_expiry
+  to   = module.rotator_better_auth_secret.time_offset.previous_expiry
+}
+
+moved {
+  from = random_password.larp_library_better_auth
+  to   = module.larp_library_better_auth_secret.random_password.this
+}
+
+moved {
+  from = time_offset.larp_library_better_auth_previous_expiry
+  to   = module.larp_library_better_auth_secret.time_offset.previous_expiry
+}
