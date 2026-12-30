@@ -34,7 +34,7 @@ Intercode signs in with IAM auth, so it has nothing to rotate.
    | --- | --- |
    | Listmonk | Nothing: the apply restarts it |
    | Rotator, Larp Library | Nothing: changing the SSM parameter runs the app's release workflow. Check that it succeeds |
-   | NEIL website | Set its `DATABASE_URL` SST secret from the `tofu output`, then deploy |
+   | NEIL website | Nothing: changing the SSM parameter runs the site's deploy workflow. Check that it succeeds |
    | Cantrip | Give it the URL from `tofu output` |
 
 The old password stays valid until the next rotation. If it has leaked, rotate twice, finishing step 3 and checking

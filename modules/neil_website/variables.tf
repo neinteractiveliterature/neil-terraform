@@ -30,6 +30,11 @@ variable "writable_cloudflare_zones" {
   type        = list(string)
 }
 
+variable "secrets" {
+  description = "Values issued elsewhere, by the name of the app setting each one is for."
+  type        = map(string)
+}
+
 variable "database" {
   type = object({
     name            = string
