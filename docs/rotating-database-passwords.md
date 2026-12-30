@@ -33,7 +33,7 @@ Intercode signs in with IAM auth, so it has nothing to rotate.
    | App | What to do after applying |
    | --- | --- |
    | Listmonk | Nothing: the apply restarts it |
-   | Rotator, Larp Library | Deploy the app |
+   | Rotator, Larp Library | Nothing: changing the SSM parameter runs the app's release workflow. Check that it succeeds |
    | NEIL website | Set its `DATABASE_URL` SST secret from the `tofu output`, then deploy |
    | Cantrip | Give it the URL from `tofu output` |
 
@@ -43,5 +43,5 @@ step 1 in between.
 ## If something goes wrong
 
 The previous password still works, so anything that hasn't picked up the new one is unaffected. To go back, lower
-`password_version` by one, apply, and redeploy straight away: this also replaces the password that had just been
-generated, so anything already using it can't open new connections until it's redeployed.
+`password_version` by one, apply, and get the value to the app straight away (step 3): this also replaces the password
+that had just been generated, so anything already using it can't open new connections until it has the old one again.

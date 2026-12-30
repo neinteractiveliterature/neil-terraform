@@ -125,12 +125,8 @@ module "intercode_production" {
     web_count    = 2
     worker_count = 1
     # Lets the app's autoscaler set how many tasks each service runs
-    autoscaling = true
-    # Tasks read their SSM parameters when they start, so replace them when a module changes one
+    autoscaling       = true
     extra_secret_arns = module.forwardemail_receiving.ssm_parameter_arns
-    triggers = {
-      forwardemail_version = module.forwardemail_receiving.ssm_parameters_version
-    }
   }
 
   certificates = {
