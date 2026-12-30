@@ -16,6 +16,11 @@ module "neil_website_production" {
   neil_modules_ref      = local.neil_modules_ref
   cloudflare_account_id = cloudflare_account.neil.id
 
+  secrets = {
+    AKISMET_API_KEY     = local.secrets["neil_website_akismet_api_key"]
+    GITHUB_OAUTH_SECRET = local.secrets["neil_website_github_oauth_secret"]
+  }
+
   stage                     = "production"
   writable_cloudflare_zones = [module.managed_domains.interactiveliterature_org.id]
 

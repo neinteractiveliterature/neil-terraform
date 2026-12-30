@@ -14,6 +14,14 @@ module "redeploy_on_ssm_change" {
         latest_release = true
       }
     }
+    # It deploys every push to main rather than releases
+    "/neil-website/production/" = {
+      github_workflow = {
+        repository = "neinteractiveliterature/www.interactiveliterature.org"
+        workflow   = "deploy.yml"
+        ref        = "main"
+      }
+    }
     "/rotator/production/" = {
       github_workflow = {
         repository     = "neinteractiveliterature/rotator"

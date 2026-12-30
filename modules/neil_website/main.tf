@@ -55,8 +55,7 @@ resource "aws_iam_role_policy" "www_interactiveliterature_org_deploy_concurrency
   })
 }
 
-# The website's database. Its password is also an SST secret on the website (DATABASE_URL); Terraform cannot write that,
-# so after changing it here set the secret from the database URL output and redeploy the site.
+# The website's database
 module "database" {
   source = "../postgres_database"
 
@@ -64,4 +63,44 @@ module "database" {
   prevent_destroy = var.database.prevent_destroy
   # CREATE is for the drizzle migrator, which runs CREATE SCHEMA IF NOT EXISTS "drizzle" on every deploy
   privileges = ["CONNECT", "CREATE", "TEMPORARY"]
+}
+
+# The secrets the website's sst.config.ts reads at deploy time. They're encrypted with SSM's own key, which needs no KMS
+# grant.
+resource "aws_iam_role_policy" "www_interactiveliterature_org_deploy_secrets" {
+  name = "application-secrets"
+  role = reverse(split("/", module.www_interactiveliterature_org_sst_github_deployment.aws_deploy_oidc_role))[0]
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "ReadApplicationSecrets"
+        Effect   = "Allow"
+        Action   = "ssm:GetParameter"
+        Resource = "arn:aws:ssm:us-east-1:${data.aws_caller_identity.current.account_id}:parameter/neil-website/${var.stage}/*"
+      },
+    ]
+  })
+}
+
+resource "aws_ssm_parameter" "neil_website_secret" {
+  for_each = var.secrets
+
+  name  = "/neil-website/${var.stage}/${each.key}"
+  type  = "SecureString"
+  value = each.value
+}
+
+# The RDS CA bundle ships with the migrator in drizzle/
+resource "aws_ssm_parameter" "neil_website_database_url" {
+  name  = "/neil-website/${var.stage}/DATABASE_URL"
+  type  = "SecureString"
+  value = "postgres://${module.database.role_name}:${module.database.password}@${var.database.endpoint}/${module.database.name}?sslrootcert=drizzle/rds-global-bundle.pem"
+}
+
+resource "aws_ssm_parameter" "neil_website_smtp_url" {
+  name  = "/neil-website/${var.stage}/SMTP_URL"
+  type  = "SecureString"
+  value = module.www_interactiveliterature_org_sst_github_deployment.smtp_url
 }
