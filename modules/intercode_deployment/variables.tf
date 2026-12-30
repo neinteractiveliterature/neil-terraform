@@ -139,7 +139,6 @@ variable "service" {
     web_count          = number
     worker_count       = number
     autoscaling        = bool
-    triggers           = optional(map(string), {})
     image              = optional(string, "ghcr.io/neinteractiveliterature/intercode:latest")
     extra_environment  = optional(map(string), {})
     omitted_parameters = optional(list(string), [])

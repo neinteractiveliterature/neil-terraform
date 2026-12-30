@@ -24,3 +24,15 @@ output "certificate_arns" {
 output "iam_group_name" {
   value = module.intercode_aws_resources.iam_group_name
 }
+
+# What redeploy_on_ssm_change needs to restart the tasks, which only read their parameters when they start
+output "ssm_parameter_prefix" {
+  value = "${var.ssm_path}/"
+}
+
+output "ecs_services" {
+  value = {
+    cluster  = var.cluster.name
+    services = [for service in aws_ecs_service.intercode : service.name]
+  }
+}

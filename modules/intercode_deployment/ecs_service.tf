@@ -151,12 +151,8 @@ resource "aws_ecs_service" "intercode" {
   # Lets "aws ecs execute-command" open a shell in a running task. Tasks started before this was turned on need replacing.
   enable_execute_command = true
 
-  # Tasks read their SSM parameters when they start, so replace them when a module changes one
+  # AWS needs this for some changes to a service, such as to its capacity provider strategy
   force_new_deployment = true
-  triggers = merge({
-    aws_resources_version = module.intercode_aws_resources.ssm_parameters_version
-    sentry_version        = module.sentry.ssm_parameters_version
-  }, var.service.triggers)
 
   capacity_provider_strategy {
     capacity_provider = var.cluster.capacity_provider_name
