@@ -45,14 +45,14 @@ data "sentry_organization_integration" "slack" {
 module "intercode_production" {
   source = "./modules/intercode_deployment"
 
-  name                     = "intercode_production"
-  intercode_host           = "www.neilhosting.net"
-  intercode_ref            = local.intercode_ref
-  neil_modules_ref         = local.neil_modules_ref
-  iam_name_prefix          = "intercode-ecs"
-  ssm_path                 = "/intercode_production"
-  cloudwatch_log_group     = "intercode2_production"
-  add_security_headers_arn = aws_lambda_function.addSecurityHeaders.qualified_arn
+  name                       = "intercode_production"
+  intercode_host             = "www.neilhosting.net"
+  intercode_ref              = local.intercode_ref
+  neil_modules_ref           = local.neil_modules_ref
+  iam_name_prefix            = "intercode-ecs"
+  ssm_path                   = "/intercode_production"
+  cloudwatch_log_group       = "intercode2_production"
+  security_headers_policy_id = aws_cloudfront_response_headers_policy.security_headers.id
   alarm_email_destinations = toset([
     "natbudin@gmail.com"
   ])

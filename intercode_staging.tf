@@ -50,11 +50,11 @@ module "intercode_staging_deployment" {
   source = "./modules/intercode_deployment"
   count  = local.intercode_staging_enabled ? 1 : 0
 
-  intercode_host           = "www.${local.intercode_staging_domain}"
-  intercode_ref            = local.intercode_ref
-  neil_modules_ref         = local.neil_modules_ref
-  add_security_headers_arn = aws_lambda_function.addSecurityHeaders.qualified_arn
-  cloudwatch_log_group     = "intercode_staging"
+  intercode_host             = "www.${local.intercode_staging_domain}"
+  intercode_ref              = local.intercode_ref
+  neil_modules_ref           = local.neil_modules_ref
+  security_headers_policy_id = aws_cloudfront_response_headers_policy.security_headers.id
+  cloudwatch_log_group       = "intercode_staging"
 
   name                     = "intercode_staging"
   iam_name_prefix          = "intercode-staging-ecs"

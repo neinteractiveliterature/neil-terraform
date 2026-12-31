@@ -9,7 +9,7 @@ variable "cloudflare_account_id" {
   type        = string
 }
 
-variable "add_security_headers_arn" {
+variable "security_headers_policy_id" {
   type = string
 }
 

@@ -19,6 +19,8 @@ resource "aws_iam_role" "lambda_edge_role" {
   path = "/service-role/"
 }
 
+# No distribution managed here uses this any more (they use security_headers.tf), but others in the account still use
+# its version 2, so it can't be deleted yet.
 resource "aws_lambda_function" "addSecurityHeaders" {
   description      = "Blueprint for modifying CloudFront response header implemented in NodeJS."
   filename         = "lambda/addSecurityHeaders.zip"

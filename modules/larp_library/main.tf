@@ -127,13 +127,13 @@ resource "cloudflare_dns_record" "assets_larplibrary_org" {
 module "assets_larplibrary_org_cloudfront" {
   source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${var.neil_modules_ref}"
 
-  domain_name              = var.assets.host
-  origin_id                = "larplibrary"
-  origin_domain_name       = var.assets.origin_domain_name
-  origin_protocol_policy   = "https-only"
-  add_security_headers_arn = var.add_security_headers_arn
-  zone_id                  = var.assets.cloudflare_zone_id
-  compress                 = true
+  domain_name                = var.assets.host
+  origin_id                  = "larplibrary"
+  origin_domain_name         = var.assets.origin_domain_name
+  origin_protocol_policy     = "https-only"
+  response_headers_policy_id = var.security_headers_policy_id
+  zone_id                    = var.assets.cloudflare_zone_id
+  compress                   = true
 }
 
 resource "github_actions_secret" "larp_library_fly_api_token" {

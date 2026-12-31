@@ -40,7 +40,7 @@ variable "alarm_email_destinations" {
   type        = list(string)
 }
 
-variable "add_security_headers_arn" {
+variable "security_headers_policy_id" {
   type = string
 }
 

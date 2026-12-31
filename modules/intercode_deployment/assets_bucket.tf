@@ -4,7 +4,7 @@
 # var.assets.host (module.intercode_assets_cloudfront) is served from this bucket, through the bucket's
 # origin access control. Its distribution has to be listed in cloudfront_distribution_arns below, so that it can read
 # the bucket, and needs a root object that doesn't exist (otherwise "/" is a listing of the bucket) and the CORS
-# response headers policy at the end of this file.
+# and HSTS response headers policy at the end of this file.
 
 module "intercode_assets_bucket" {
   source = "https://github.com/neinteractiveliterature/intercode/archive/${var.intercode_ref}.tar.gz//intercode-${var.intercode_ref}/terraform/modules/assets_bucket_intercode"
@@ -41,9 +41,8 @@ module "intercode_assets_cloudfront" {
   # listing. A root object that doesn't exist makes "/" a 404 instead.
   default_root_object = "index.html"
 
-  add_security_headers_arn = var.add_security_headers_arn
-  zone_id                  = var.assets.cloudflare_zone_id
-  compress                 = true
+  zone_id  = var.assets.cloudflare_zone_id
+  compress = true
 }
 
 resource "cloudflare_dns_record" "assets" {
@@ -88,9 +87,21 @@ resource "github_actions_variable" "intercode_assets_host" {
 # bucket's own CORS configuration only answers requests that carry an Origin header, and the distribution caches without
 # Origin in the key, so a hit on an object first cached without one would have no CORS header. Sending it for every
 # origin and method matches what Rails and the assets nginx did before.
+#
+# A cache behavior takes only one response headers policy, so this one also repeats the Strict-Transport-Security header
+# of aws_cloudfront_response_headers_policy.security_headers (security_headers.tf).
 resource "aws_cloudfront_response_headers_policy" "intercode_assets_cors" {
   name    = "${var.name}-assets-cors"
-  comment = "Always allow cross-origin GET/HEAD of Intercode assets, as Rails and the assets nginx do"
+  comment = "Always allow cross-origin GET/HEAD of Intercode assets, as Rails and the assets nginx do, and send HSTS"
+
+  security_headers_config {
+    strict_transport_security {
+      access_control_max_age_sec = 63072000
+      include_subdomains         = true
+      preload                    = true
+      override                   = true
+    }
+  }
 
   cors_config {
     access_control_allow_credentials = false
