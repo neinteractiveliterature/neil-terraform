@@ -18,6 +18,11 @@ This is infra-as-code, not an application — there is no build/test suite. The 
   CI, which runs `tofu init -backend=false` and has no AWS access.
 - `tofu plan` / `tofu apply` — `secrets.auto.tfvars` (gitignored) supplies the `aws_profile` variable
   automatically; you need an active `aws sso login --profile neil` session first.
+- Agents may run `tofu plan` on changes the user approved, without asking. A plan runs the code as written, with full
+  admin access, so ask before running `tofu init` or `tofu plan` when:
+  - new outside code comes in: a new provider or module source, a moved module pin, or a changed `.terraform.lock.hcl`;
+  - the configuration gains a way to run commands, such as an `external` data source or a provider that does the same;
+  - the branch isn't all the user's: another person's pull request, a Dependabot bump, or commits they didn't ask for.
 - `tofu validate`, `tofu fmt` — also run in CI (`.github/workflows/terraform.yaml`) on every push:
   `tofu fmt -check`, `tofu init -backend=false -input=false`, `tofu validate`. Run these yourself before considering
   a change done.
