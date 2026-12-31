@@ -74,7 +74,7 @@ module "managed_domains" {
   cloudflare_account_id                       = cloudflare_account.neil.id
   production_lb_dns_name                      = module.shared_infrastructure.production_lb_dns_name
   forwardemail_verification_records_by_domain = module.forwardemail_receiving.verification_records_by_domain
-  add_security_headers_arn                    = aws_lambda_function.addSecurityHeaders.qualified_arn
+  security_headers_policy_id                  = aws_cloudfront_response_headers_policy.security_headers.id
   aws_profile                                 = var.aws_profile
 }
 

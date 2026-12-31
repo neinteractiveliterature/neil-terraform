@@ -16,10 +16,10 @@ resource "github_repository_vulnerability_alerts" "larp_library" {
 module "larp_library_production" {
   source = "./modules/larp_library"
 
-  neil_modules_ref         = local.neil_modules_ref
-  cloudflare_account_id    = cloudflare_account.neil.id
-  fly_api_token            = local.secrets["larp_library_fly_api_token"]
-  add_security_headers_arn = aws_lambda_function.addSecurityHeaders.qualified_arn
+  neil_modules_ref           = local.neil_modules_ref
+  cloudflare_account_id      = cloudflare_account.neil.id
+  fly_api_token              = local.secrets["larp_library_fly_api_token"]
+  security_headers_policy_id = aws_cloudfront_response_headers_policy.security_headers.id
 
   sentry = {
     organization  = sentry_organization.neil.slug

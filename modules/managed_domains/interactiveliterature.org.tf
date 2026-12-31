@@ -197,13 +197,13 @@ resource "cloudflare_dns_record" "interactiveliterature_org_old_cname" {
 module "old_interactiveliterature_org_cloudfront" {
   source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${var.neil_modules_ref}"
 
-  domain_name              = "old.interactiveliterature.org"
-  origin_id                = "interactiveliterature-org-s3"
-  origin_domain_name       = aws_s3_bucket_website_configuration.www_interactiveliterature_org.website_endpoint
-  origin_protocol_policy   = "http-only"
-  add_security_headers_arn = var.add_security_headers_arn
-  zone_id                  = cloudflare_zone.interactiveliterature_org.id
-  compress                 = true
+  domain_name                = "old.interactiveliterature.org"
+  origin_id                  = "interactiveliterature-org-s3"
+  origin_domain_name         = aws_s3_bucket_website_configuration.www_interactiveliterature_org.website_endpoint
+  origin_protocol_policy     = "http-only"
+  response_headers_policy_id = var.security_headers_policy_id
+  zone_id                    = cloudflare_zone.interactiveliterature_org.id
+  compress                   = true
 }
 
 resource "cloudflare_dns_record" "interactiveliterature_org_spf_record" {

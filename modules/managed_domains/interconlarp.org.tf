@@ -115,12 +115,12 @@ resource "aws_s3_bucket_website_configuration" "interconlarp_org" {
 module "interconlarp_org_cloudfront" {
   source = "github.com/neinteractiveliterature/neil-terraform-modules//cloudfront_with_acm?ref=${var.neil_modules_ref}"
 
-  domain_name              = "interconlarp.org"
-  alternative_names        = ["www.interconlarp.org"]
-  zone_id                  = cloudflare_zone.interconlarp_org.id
-  origin_id                = "S3-interconlarp.org"
-  origin_domain_name       = aws_s3_bucket_website_configuration.interconlarp_org.website_endpoint
-  add_security_headers_arn = var.add_security_headers_arn
+  domain_name                = "interconlarp.org"
+  alternative_names          = ["www.interconlarp.org"]
+  zone_id                    = cloudflare_zone.interconlarp_org.id
+  origin_id                  = "S3-interconlarp.org"
+  origin_domain_name         = aws_s3_bucket_website_configuration.interconlarp_org.website_endpoint
+  response_headers_policy_id = var.security_headers_policy_id
 }
 
 resource "null_resource" "interconlarp_org_cloudfront_invalidate" {
